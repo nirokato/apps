@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>needle — apps.andymolenda.com</title>
+  <meta name="description" content="Type a request and watch Needle 3, a 35 MB model, turn it into tool calls or structured data. Runs in your browser; nothing you type leaves your device.">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: dark; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f0f0c;
+      color: #e8e4d4;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      line-height: 1.5;
+    }
+    .container { max-width: 600px; width: 100%; padding: 2rem; }
+    @media (max-width: 600px) { .container { padding: 1.5rem 1rem; } }
+    h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .subtitle { color: #9a9686; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    a { color: #c4a24e; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .muted { color: #9a9686; }
+
+    .card {
+      background: #1a1a16;
+      border: 1px solid #2a2a24;
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+      font-size: 0.875rem;
+    }
+    @media (max-width: 600px) { .card { padding: 1rem; } }
+    .card h2, details > summary {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #c4a24e;
+    }
+    .card h2 { margin-bottom: 0.5rem; }
+    .card p + p { margin-top: 0.6rem; }
+    details > summary { cursor: pointer; }
+    details.inner { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #2a2a24; }
+    details.inner > summary { color: #9a9686; }
+
+    button, textarea, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    .btn {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #9a9686;
+      background: none;
+      border: 1px solid #2a2a24;
+      border-radius: 6px;
+      padding: 0.4rem 0.9rem;
+    }
+    .btn:hover:not(:disabled) { color: #e8e4d4; }
+    .btn.primary { color: #0f0f0c; background: #c4a24e; border-color: #c4a24e; }
+    .btn.primary:hover:not(:disabled) { color: #0f0f0c; background: #d4b25e; border-color: #d4b25e; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn.sm { font-size: 0.7rem; padding: 0.2rem 0.6rem; }
+    /* Fingers need bigger targets, and iOS zooms into fields under 16px. */
+    @media (pointer: coarse) {
+      .btn, .btn.sm { min-height: 2.5rem; }
+      .btn.sm { font-size: 0.75rem; padding: 0.2rem 0.8rem; }
+      textarea:not(.code) { font-size: 1rem; }
+      details > summary { padding: 0.6rem 0; margin: -0.6rem 0; }
+    }
+
+    .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .chip {
+      position: relative; display: inline-flex; align-items: center; min-height: 2rem; padding: 0 0.8rem;
+      border: 1px solid #2a2a24; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #9a9686;
+      background: none; cursor: pointer; white-space: nowrap; user-select: none; -webkit-user-select: none;
+    }
+    .chip input { position: absolute; opacity: 0; pointer-events: none; }
+    .chip:has(input:checked) { color: #e8e4d4; border-color: #c4a24e; background: rgba(196, 162, 78, 0.12); }
+    .chip:has(input:focus-visible) { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    .chip:has(input:disabled), .examples.busy .chip { opacity: 0.45; cursor: default; }
+    @media (pointer: coarse) { .chip { min-height: 2.5rem; } }
+    .examples { margin-top: 0.75rem; }
+    .examples .chip { font-weight: 400; white-space: normal; text-align: left; border-radius: 6px; padding: 0.3rem 0.6rem; min-height: 0; line-height: 1.35; }
+    .examples:not(.busy) .chip:hover { color: #e8e4d4; border-color: #9a9686; }
+    @media (pointer: coarse) { .examples .chip { min-height: 2.5rem; padding: 0.4rem 0.7rem; } }
+    .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9a9686; margin: 1rem 0 0.4rem; }
+
+    textarea, input[type="text"] {
+      width: 100%; color: #e8e4d4; background: #0f0f0c; border: 1px solid #2a2a24; border-radius: 6px;
+      padding: 0.55rem 0.7rem; font-size: 0.9rem; resize: vertical;
+    }
+    textarea.code { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; line-height: 1.5; color: #9a9686; min-height: 12rem; white-space: pre; margin-top: 0.75rem; }
+    .ask { display: flex; gap: 0.5rem; margin-top: 0.75rem; align-items: flex-start; }
+    .ask textarea { min-height: 2.6rem; line-height: 1.4; }
+    .ask .btn { flex: none; padding: 0.6rem 1rem; }
+    .actions { display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .status { font-size: 0.8rem; color: #9a9686; min-width: 0; overflow-wrap: anywhere; }
+    .status.err { color: #e0705a; }
+    .spinner {
+      display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.45em;
+      border: 2px solid #2a2a24; border-top-color: #c4a24e; border-radius: 50%;
+      animation: spin 0.8s linear infinite; vertical-align: -0.05em;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+    .loader { margin-top: 1rem; display: grid; gap: 0.6rem; }
+    .load-top { display: flex; justify-content: space-between; gap: 1rem; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #9a9686; margin-bottom: 0.25rem; }
+    .bar { height: 4px; background: #2a2a24; border-radius: 2px; overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 0; background: #c4a24e; transition: width 0.15s linear; }
+    .first-note { margin-top: 0.75rem; font-size: 0.75rem; color: #9a9686; }
+
+    /* The pretend devices the tool calls act on. */
+    .world { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); gap: 0.5rem; margin-top: 0.75rem; }
+    .tile { border: 1px solid #2a2a24; border-radius: 6px; padding: 0.5rem 0.65rem; min-width: 0; transition: border-color 0.3s, background 0.3s; }
+    .tile.flash { border-color: #c4a24e; background: rgba(196, 162, 78, 0.12); }
+    .tile .k { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; color: #9a9686; }
+    .tile .v { font-weight: 600; overflow-wrap: anywhere; }
+    .tile .v.off { color: #9a9686; font-weight: 400; }
+    .tile.wide { grid-column: 1 / -1; }
+    .tile ul { list-style: none; font-size: 0.8rem; }
+    .tile li + li { margin-top: 0.15rem; }
+
+    /* One model turn. */
+    .turn { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #2a2a24; }
+    .turn .said { font-weight: 600; overflow-wrap: anywhere; }
+    .turn .said small { font-weight: 400; color: #9a9686; margin-right: 0.4rem; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.06em; }
+    .call { margin-top: 0.6rem; border: 1px solid #2a2a24; border-left: 2px solid #c4a24e; border-radius: 6px; padding: 0.5rem 0.7rem; }
+    .call.held { border-left-color: #9a9686; opacity: 0.8; }
+    .call .fn { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: #c4a24e; overflow-wrap: anywhere; }
+    .call.held .fn { color: #9a9686; }
+    .call .fn .tag { font-family: 'Inter', sans-serif; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; color: #9a9686; border: 1px solid #2a2a24; border-radius: 999px; padding: 0.05rem 0.45rem; margin-left: 0.4rem; }
+    .args { margin-top: 0.3rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.1rem 0.75rem; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+    .args dt { color: #9a9686; }
+    .args dd { overflow-wrap: anywhere; white-space: pre-wrap; }
+    .args dd.flag { color: #e0705a; }
+    .call .out { margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed #2a2a24; font-size: 0.8rem; overflow-wrap: anywhere; }
+    .call .out small { color: #9a9686; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.06em; margin-right: 0.4rem; white-space: nowrap; }
+    .call .btn { margin-top: 0.45rem; }
+    .why { margin-top: 0.5rem; font-size: 0.8rem; color: #9a9686; overflow-wrap: anywhere; }
+    .why b { font-weight: 600; color: #9a9686; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.06em; margin-right: 0.4rem; }
+    .meta { margin-top: 0.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.75rem; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #9a9686; }
+    .conf { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .conf .track { width: 4rem; height: 4px; border-radius: 2px; background: #2a2a24; overflow: hidden; }
+    .conf .track i { display: block; height: 100%; background: #c4a24e; }
+    .pill { border: 1px solid #2a2a24; border-radius: 6px; padding: 0.05rem 0.4rem; }
+    .pill.warn { color: #e0705a; border-color: rgba(224, 112, 90, 0.4); }
+    .none { margin-top: 0.6rem; color: #9a9686; font-size: 0.85rem; }
+
+    pre { margin-top: 0.75rem; max-height: 22rem; overflow: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; line-height: 1.5; color: #9a9686; background: #0f0f0c; border: 1px solid #2a2a24; border-radius: 6px; padding: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    .back { margin-top: 2rem; text-align: center; font-size: 0.8rem; }
+    .back a { color: #9a9686; text-decoration: none; }
+    .back a:hover { color: #c4a24e; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>needle</h1>
+    <p class="subtitle">Say what you want in plain words; a 35&nbsp;MB model picks the function to call and fills in its arguments. It runs in your browser, and nothing you type leaves your device.</p>
+
+    <section class="card">
+      <div class="chips" role="radiogroup" aria-label="What to try">
+        <label class="chip"><input type="radio" name="mode" value="tools" checked>Tool calling</label>
+        <label class="chip"><input type="radio" name="mode" value="extract">Extraction</label>
+      </div>
+
+      <div id="toolsPane">
+        <div class="label">Pretend device</div>
+        <div class="chips" id="scenarios" role="radiogroup" aria-label="Pretend device"></div>
+        <div class="world" id="world" aria-live="polite"></div>
+        <div class="label">Ask it</div>
+        <div class="ask">
+          <textarea id="query" rows="1" aria-label="Your request" placeholder="Type a request"></textarea>
+          <button class="btn primary" id="run">Run</button>
+        </div>
+        <div class="chips examples" id="examples" role="group" aria-label="Example requests"></div>
+      </div>
+
+      <div id="extractPane" hidden>
+        <div class="label">Pull out</div>
+        <div class="chips" id="schemas" role="radiogroup" aria-label="What to pull out"></div>
+        <div class="label">From this text</div>
+        <textarea id="source" rows="5" aria-label="Text to read"></textarea>
+        <div class="actions"><button class="btn primary" id="extract">Extract</button></div>
+      </div>
+
+      <div class="actions"><span class="status" id="status" role="status"></span></div>
+      <div class="loader" id="loader" hidden></div>
+      <p class="first-note" id="firstNote">The first run downloads the model and its engine (about 37&nbsp;MB together). The model is then kept in this browser for next time.</p>
+
+      <div id="log" aria-live="polite"></div>
+
+      <details class="inner">
+        <summary id="defSummary">The tools the model sees</summary>
+        <p class="muted" style="margin-top:0.5rem" id="defHint">This JSON is all the model knows about the device. Edit it and run again; a tool this page has no pretend device for just answers <span class="mono">{"ok": true}</span>.</p>
+        <textarea class="code" id="defs" spellcheck="false" aria-label="Tool definitions as JSON"></textarea>
+      </details>
+    </section>
+
+    <details class="card" id="rawCard" hidden>
+      <summary>Raw output</summary>
+      <pre id="raw"></pre>
+    </details>
+
+    <section class="card">
+      <h2>How it works</h2>
+      <p><a href="https://huggingface.co/Cactus-Compute/needle3">Needle 3</a> is a 121-million-parameter model from Cactus Compute, built for one job: read a request, choose from the functions it was given, and fill in the arguments. It does not chat. When nothing fits it calls nothing, and when it is unsure the engine holds the call back and shows it here as a draft you can run anyway.</p>
+      <p>In tool calling, each call runs against a pretend device on this page and the result goes back to the model, which may then call something else. In extraction, the "tool" is just a shape to fill in; values the engine could not match to your text are marked.</p>
+      <p>The engine is Cactus's WebAssembly runtime (1.4&nbsp;MB, served from this site). The weights (35.3&nbsp;MB) come from Hugging Face on the first run, are checked against a known SHA-256, and are then kept in this browser.</p>
+      <p class="muted">Engine and weights are Apache-2.0, &copy; Cactus Compute. See also <a href="https://whistle.apps.andymolenda.com">whistle</a> (speech), <a href="https://mirage.apps.andymolenda.com">mirage</a> (vision) and <a href="https://cactus.apps.andymolenda.com">cactus</a> (all three together).</p>
+    </section>
+
+    <p class="back"><a href="https://apps.andymolenda.com">&larr; apps.andymolenda.com</a></p>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    // ---- engine client -----------------------------------------------------
+
+    const PARTS = { engine: 'cactus.wasm · engine', needle3: 'needle3.cact · weights' };
+    const engine = (() => {
+      let worker = null, seq = 0, loading = null, ready = false;
+      const pending = new Map();
+      function start() {
+        worker = new Worker('worker.js');
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'progress') showProgress(data);
+          else if (data.type === 'ready') { ready = true; loading?.resolve(); }
+          else if (data.type === 'result') { pending.get(data.id)?.resolve(data); pending.delete(data.id); }
+          else if (data.type === 'error') {
+            const err = new Error(data.message);
+            if (data.id == null) { loading?.reject(err); loading = null; }
+            else { pending.get(data.id)?.reject(err); pending.delete(data.id); }
+          }
+        };
+        worker.onerror = (e) => {
+          const err = new Error(e.message || 'the engine worker failed to start');
+          loading?.reject(err); loading = null;
+          for (const p of pending.values()) p.reject(err);
+          pending.clear();
+        };
+      }
+      return {
+        get ready() { return ready; },
+        load(models) {
+          if (ready) return Promise.resolve();
+          if (!loading) {
+            if (!worker) start();
+            let resolve, reject;
+            const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+            loading = { promise, resolve, reject };
+            worker.postMessage({ type: 'load', models });
+          }
+          return loading.promise;
+        },
+        call(op, args = {}) {
+          return new Promise((resolve, reject) => {
+            const id = ++seq;
+            pending.set(id, { resolve, reject });
+            worker.postMessage({ type: 'call', id, op, ...args });
+          });
+        },
+      };
+    })();
+
+    function showProgress({ part, received, total, cached }) {
+      const loader = $('loader');
+      loader.hidden = false;
+      let row = loader.querySelector(`[data-part="${part}"]`);
+      if (!row) {
+        row = document.createElement('div');
+        row.dataset.part = part;
+        row.innerHTML = `<div class="load-top"><span>${esc(PARTS[part] || part)}</span><span class="pct">&hellip;</span></div><div class="bar"><i></i></div>`;
+        loader.append(row);
+      }
+      const frac = total ? Math.min(1, received / total) : 0;
+      row.querySelector('i').style.width = `${(frac * 100).toFixed(1)}%`;
+      row.querySelector('.pct').textContent = cached ? 'from this browser' : total ? `${(received / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB` : `${(received / 1e6).toFixed(1)} MB`;
+    }
+
+    function setStatus(text, kind = '', busy = false) {
+      const el = $('status');
+      el.className = 'status' + (kind ? ' ' + kind : '');
+      el.innerHTML = (busy ? '<span class="spinner"></span>' : '') + esc(text);
+    }
+
+    // ---- pretend devices ---------------------------------------------------
+
+    const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
+    const ROOMS = ['kitchen', 'living room', 'bedroom', 'study'];
+    const DOORS = ['front door', 'back door', 'garage'];
+    const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''));
+
+    // Unit names the kitchen can convert, as [kind, size in base units].
+    const UNITS = {
+      cups: ['vol', 236.588], tablespoons: ['vol', 14.787], teaspoons: ['vol', 4.929], milliliters: ['vol', 1], liters: ['vol', 1000], 'fluid ounces': ['vol', 29.574],
+      ounces: ['mass', 28.3495], pounds: ['mass', 453.592], grams: ['mass', 1], kilograms: ['mass', 1000],
+      fahrenheit: ['temp'], celsius: ['temp'],
+    };
+
+    const SCENARIOS = {
+      home: {
+        label: 'Smart home',
+        state: () => ({
+          lights: Object.fromEntries(ROOMS.map((r) => [r, { on: r === 'kitchen', brightness: 100 }])),
+          thermostat: 68,
+          doors: Object.fromEntries(DOORS.map((d) => [d, d !== 'garage'])),
+        }),
+        tools: [
+          { name: 'set_lights', description: 'Turn the lights in one room on or off, or dim them to a brightness. Never use this for doors or the thermostat.',
+            parameters: { type: 'object', properties: {
+              room: str('The room whose lights to change.', { enum: ROOMS }),
+              state: str('on or off.', { enum: ['on', 'off'] }),
+              brightness: { type: 'integer', minimum: 1, maximum: 100, description: 'Brightness percent; include only when the user gives a number.' },
+            }, required: ['room', 'state'] } },
+          { name: 'set_thermostat', description: 'Set the house thermostat to a target temperature in degrees Fahrenheit.',
+            parameters: { type: 'object', properties: { temperature: { type: 'integer', minimum: 55, maximum: 85, description: 'Target temperature in degrees Fahrenheit.' } }, required: ['temperature'] } },
+          { name: 'set_lock', description: 'Lock or unlock one door of the house.',
+            parameters: { type: 'object', properties: {
+              door: str('The door to lock or unlock.', { enum: DOORS }),
+              action: str('lock or unlock.', { enum: ['lock', 'unlock'] }),
+            }, required: ['door', 'action'] } },
+        ],
+        run: {
+          set_lights(s, { room, state, brightness }) {
+            if (!s.lights[room]) return { error: `no room called ${room}` };
+            s.lights[room].on = state !== 'off';
+            if (Number.isFinite(brightness)) s.lights[room].brightness = Math.max(1, Math.min(100, Math.round(brightness)));
+            return { ok: true, room, state: s.lights[room].on ? 'on' : 'off', brightness: s.lights[room].brightness, touched: ['light:' + room] };
+          },
+          set_thermostat(s, { temperature }) {
+            if (!Number.isFinite(temperature)) return { error: 'no temperature given' };
+            s.thermostat = Math.max(55, Math.min(85, Math.round(temperature)));
+            return { ok: true, temperature: s.thermostat, touched: ['thermostat'] };
+          },
+          set_lock(s, { door, action }) {
+            if (!(door in s.doors)) return { error: `no door called ${door}` };
+            s.doors[door] = action !== 'unlock';
+            return { ok: true, door, locked: s.doors[door], touched: ['door:' + door] };
+          },
+        },
+        view: (s) => [
+          ...ROOMS.map((r) => ({ id: 'light:' + r, k: `${r} lights`, v: s.lights[r].on ? `on · ${s.lights[r].brightness}%` : 'off', off: !s.lights[r].on })),
+          { id: 'thermostat', k: 'thermostat', v: `${s.thermostat} °F` },
+          ...DOORS.map((d) => ({ id: 'door:' + d, k: d, v: s.doors[d] ? 'locked' : 'unlocked', off: !s.doors[d] })),
+        ],
+        examples: ['Turn off the kitchen lights', 'Dim the bedroom lights to 30 percent', "I'm heading to bed: lock the front door and set the thermostat to 64", 'Unlock the garage', 'Tell me a joke'],
+      },
+
+      kitchen: {
+        label: 'Kitchen',
+        state: () => ({ timers: [], list: [], answer: null }),
+        tools: [
+          { name: 'start_timer', description: 'Start a countdown timer for cooking.',
+            parameters: { type: 'object', properties: {
+              minutes: { type: 'number', minimum: 0.5, maximum: 600, description: 'How long the timer runs, in minutes.' },
+              label: str('What the timer is for; include only when the user says.'),
+            }, required: ['minutes'] } },
+          { name: 'convert_units', description: 'Convert a cooking amount or an oven temperature from one unit to another.',
+            parameters: { type: 'object', properties: {
+              amount: { type: 'number', description: 'The number to convert.' },
+              from_unit: str('The unit the amount is in.', { enum: Object.keys(UNITS) }),
+              to_unit: str('The unit to convert to.', { enum: Object.keys(UNITS) }),
+            }, required: ['amount', 'from_unit', 'to_unit'] } },
+          { name: 'add_to_shopping_list', description: 'Add one grocery item to the shopping list. Use whenever the user is out of something or needs to buy it.',
+            parameters: { type: 'object', properties: {
+              item: str('The grocery item to add.'),
+              quantity: str('How much or how many; include only when the user says.'),
+            }, required: ['item'] } },
+        ],
+        run: {
+          start_timer(s, { minutes, label }) {
+            if (!(minutes > 0)) return { error: 'no duration given' };
+            s.timers.push({ label: label || 'timer', ends: Date.now() + minutes * 60000 });
+            return { ok: true, minutes, label: label || null, touched: ['timers'] };
+          },
+          convert_units(s, { amount, from_unit, to_unit }) {
+            const a = UNITS[from_unit], b = UNITS[to_unit];
+            if (!a || !b || !Number.isFinite(amount)) return { error: 'unknown unit or amount' };
+            if (a[0] !== b[0]) return { error: `cannot convert ${from_unit} to ${to_unit}` };
+            const result = a[0] === 'temp'
+              ? (from_unit === to_unit ? amount : from_unit === 'fahrenheit' ? (amount - 32) * 5 / 9 : amount * 9 / 5 + 32)
+              : amount * a[1] / b[1];
+            s.answer = `${fmt(amount)} ${from_unit} = ${fmt(Math.round(result * 100) / 100)} ${to_unit}`;
+            return { ok: true, result: Math.round(result * 100) / 100, unit: to_unit, touched: ['answer'] };
+          },
+          add_to_shopping_list(s, { item, quantity }) {
+            if (!item) return { error: 'no item given' };
+            s.list.push(quantity ? `${quantity} ${item}` : item);
+            return { ok: true, items_on_list: s.list.length, touched: ['list'] };
+          },
+        },
+        view: (s) => [
+          { id: 'timers', k: 'timers', wide: true, list: s.timers.map((t) => `${t.label} · ${clock(t.ends - Date.now())}`), empty: 'none running' },
+          { id: 'answer', k: 'conversion', wide: true, v: s.answer || 'nothing yet', off: !s.answer },
+          { id: 'list', k: 'shopping list', wide: true, list: s.list, empty: 'empty' },
+        ],
+        examples: ['Set a pasta timer for 12 minutes', 'How many grams is 8 ounces?', 'What is 350 fahrenheit in celsius?', 'We are out of eggs', 'Start a 45 minute timer for the bread and add yeast to the shopping list'],
+      },
+
+      phone: {
+        label: 'Phone',
+        state: () => ({ log: [] }),
+        tools: [
+          { name: 'send_message', description: 'Send a text message to one person.',
+            parameters: { type: 'object', properties: { to: str('Who the message goes to.'), body: str('The words of the message.') }, required: ['to', 'body'] } },
+          { name: 'set_alarm', description: 'Set an alarm clock for a time of day.',
+            parameters: { type: 'object', properties: { time: str('Alarm time as 24-hour HH:MM.'), label: str('What the alarm is for; include only when the user says.') }, required: ['time'] } },
+          { name: 'create_reminder', description: 'Remind the user to do something later.',
+            parameters: { type: 'object', properties: { task: str('What to be reminded of.'), when: str('When to remind, in the user\'s words.') }, required: ['task'] } },
+          { name: 'start_call', description: 'Phone one person now.',
+            parameters: { type: 'object', properties: { name: str('Who to call.') }, required: ['name'] } },
+        ],
+        run: {
+          send_message(s, { to, body }) { if (!to || !body) return { error: 'a message needs a person and a body' }; s.log.push(`Message to ${to}: "${body}"`); return { ok: true, delivered: true, touched: ['log'] }; },
+          set_alarm(s, { time, label }) { if (!time) return { error: 'no time given' }; s.log.push(`Alarm at ${time}${label ? ` · ${label}` : ''}`); return { ok: true, time, touched: ['log'] }; },
+          create_reminder(s, { task, when }) { if (!task) return { error: 'no task given' }; s.log.push(`Reminder: ${task}${when ? ` · ${when}` : ''}`); return { ok: true, touched: ['log'] }; },
+          start_call(s, { name }) { if (!name) return { error: 'no one to call' }; s.log.push(`Calling ${name}…`); return { ok: true, ringing: true, touched: ['log'] }; },
+        },
+        view: (s) => [{ id: 'log', k: 'what the phone did', wide: true, list: s.log, empty: 'nothing yet' }],
+        examples: ['Text Maria that dinner is almost ready', 'Wake me up at 6:45 for the airport', 'Remind me to call the dentist tomorrow morning', 'Call Dad', 'Text Jonas I am running ten minutes late and set an alarm for 5 pm'],
+      },
+    };
+
+    const clock = (ms) => {
+      const s = Math.max(0, Math.round(ms / 1000));
+      return s === 0 ? 'done' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+
+    // ---- extraction shapes -------------------------------------------------
+
+    const SCHEMAS = {
+      event: {
+        label: 'A calendar event',
+        schema: { name: 'calendar_event', description: 'A meeting or event to put on a calendar.',
+          parameters: { type: 'object', properties: {
+            title: str('Short name of the event.'),
+            date: str('Date as YYYY-MM-DD.'),
+            start_time: str('Start time as 24-hour HH:MM.'),
+            location: str('Where it takes place.'),
+            attendees: { type: 'array', items: { type: 'string' }, description: 'People to invite.' },
+          }, required: ['title'] } },
+        text: "Let's do the roof inspection walkthrough next Tuesday at 2:30 pm at the Alder Street warehouse. Please invite Priya and Marcus.",
+      },
+      contact: {
+        label: 'A contact',
+        schema: { name: 'contact', description: 'Contact details of a person mentioned in the text.',
+          parameters: { type: 'object', properties: {
+            name: str('Full name.'),
+            company: str('Where they work.'),
+            email: str('Email address.'),
+            phone: str('Phone number.'),
+          }, required: ['name'] } },
+        text: 'Hi, this is Dana Whitfield from Larkspur Foods. You can reach me at dana@larkspurfoods.example or on 503-555-0142.',
+      },
+      order: {
+        label: 'An order',
+        schema: { name: 'order', description: 'A customer order.',
+          parameters: { type: 'object', properties: {
+            customer: str('Who the order is for.'),
+            items: { type: 'array', description: 'Each product ordered.', items: { type: 'object', properties: { product: { type: 'string' }, quantity: { type: 'integer' } }, required: ['product', 'quantity'] } },
+            shipping: str('Shipping method.', { enum: ['standard', 'express', 'pickup'] }),
+          }, required: ['items'] } },
+        text: 'Order for Sam Ortega: three bags of dark roast, one pour-over kettle and 2 boxes of filters, express shipping.',
+      },
+    };
+
+    // ---- page state --------------------------------------------------------
+
+    let mode = 'tools';
+    let scenarioKey = 'home';
+    let schemaKey = 'event';
+    let state = SCENARIOS.home.state();
+    let busy = false;
+    let initKey = null;
+    const edited = { tools: {}, extract: {} };   // user-edited JSON per scenario / shape
+    const rawLog = [];
+
+    // Tile id -> time its highlight ends. Kept outside the markup so that a
+    // second call, or the timer tick, re-rendering the panel does not drop it.
+    const flashing = new Map();
+    const FLASH_MS = 1200;
+
+    function renderWorld(touched = []) {
+      const now = Date.now();
+      for (const id of touched) flashing.set(id, now + FLASH_MS);
+      const tiles = SCENARIOS[scenarioKey].view(state);
+      $('world').innerHTML = tiles.map((t) => `
+        <div class="tile${t.wide ? ' wide' : ''}${flashing.get(t.id) > now ? ' flash' : ''}" data-id="${esc(t.id)}">
+          <div class="k">${esc(t.k)}</div>
+          ${t.list ? (t.list.length ? `<ul>${t.list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="v off">${esc(t.empty)}</div>`)
+                   : `<div class="v${t.off ? ' off' : ''}">${esc(t.v)}</div>`}
+        </div>`).join('');
+      if (touched.length) setTimeout(() => {
+        const t = Date.now();
+        document.querySelectorAll('.tile.flash').forEach((el) => { if (!(flashing.get(el.dataset.id) > t)) el.classList.remove('flash'); });
+      }, FLASH_MS + 50);
+    }
+
+    // Grow the request box to fit what is in it.
+    function fitQuery() {
+      const el = $('query');
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight + 2}px`;
+    }
+    // Keep running timers ticking.
+    setInterval(() => { if (mode === 'tools' && scenarioKey === 'kitchen' && state.timers.length) renderWorld(); }, 1000);
+
+    function currentDefs() {
+      return mode === 'tools'
+        ? (edited.tools[scenarioKey] ?? JSON.stringify(SCENARIOS[scenarioKey].tools, null, 2))
+        : (edited.extract[schemaKey] ?? JSON.stringify(SCHEMAS[schemaKey].schema, null, 2));
+    }
+
+    function showMode() {
+      $('toolsPane').hidden = mode !== 'tools';
+      $('extractPane').hidden = mode !== 'extract';
+      $('defSummary').textContent = mode === 'tools' ? 'The tools the model sees' : 'The shape the model fills in';
+      $('defHint').innerHTML = mode === 'tools'
+        ? 'This JSON is all the model knows about the device. Edit it and run again; a tool this page has no pretend device for just answers <span class="mono">{"ok": true}</span>.'
+        : 'Extraction is tool calling with one tool: its parameters are the fields to fill. Edit the fields and extract again.';
+      $('defs').value = currentDefs();
+      $('log').innerHTML = '';
+      $('rawCard').hidden = true;
+      rawLog.length = 0;
+      setStatus('');
+    }
+
+    function pickScenario(key) {
+      scenarioKey = key;
+      state = SCENARIOS[key].state();
+      flashing.clear();
+      renderWorld();
+      $('examples').innerHTML = SCENARIOS[key].examples.map((q) => `<button class="chip" type="button">${esc(q)}</button>`).join('');
+      $('query').value = '';
+      showMode();
+      fitQuery();
+    }
+
+    function pickSchema(key) {
+      schemaKey = key;
+      $('source').value = SCHEMAS[key].text;
+      showMode();
+    }
+
+    $('scenarios').innerHTML = Object.entries(SCENARIOS).map(([k, s], i) => `<label class="chip"><input type="radio" name="scenario" value="${k}"${i ? '' : ' checked'}>${esc(s.label)}</label>`).join('');
+    $('schemas').innerHTML = Object.entries(SCHEMAS).map(([k, s], i) => `<label class="chip"><input type="radio" name="schema" value="${k}"${i ? '' : ' checked'}>${esc(s.label)}</label>`).join('');
+    $('scenarios').addEventListener('change', (e) => pickScenario(e.target.value));
+    $('schemas').addEventListener('change', (e) => pickSchema(e.target.value));
+    document.querySelectorAll('input[name="mode"]').forEach((el) => el.addEventListener('change', () => { mode = el.value; showMode(); }));
+    $('defs').addEventListener('input', () => { (mode === 'tools' ? edited.tools : edited.extract)[mode === 'tools' ? scenarioKey : schemaKey] = $('defs').value; });
+    $('examples').addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip');
+      if (!chip || busy) return;
+      $('query').value = chip.textContent;
+      fitQuery();
+      runTools();
+    });
+    $('query').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runTools(); } });
+    $('query').addEventListener('input', fitQuery);
+    $('run').addEventListener('click', runTools);
+    $('extract').addEventListener('click', runExtract);
+
+    // ---- running the model -------------------------------------------------
+
+    function setBusy(on) {
+      busy = on;
+      $('run').disabled = on;
+      $('extract').disabled = on;
+      // Switching device or mode mid-run would send the calls to the wrong place.
+      document.querySelectorAll('.chips input').forEach((el) => { el.disabled = on; });
+      $('examples').classList.toggle('busy', on);
+    }
+
+    // The engine's own Python binding prefixes the local date the same way, so
+    // "tomorrow" and "next Tuesday" have something to hang on.
+    function dateFact() {
+      const d = new Date(), p = (n) => String(n).padStart(2, '0');
+      return `date: ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${d.toLocaleDateString('en-US', { weekday: 'short' })} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    async function prepare(tools) {
+      if (!engine.ready) {
+        setStatus('Loading the model…', '', true);
+        try { await engine.load(['needle3']); } catch (err) { throw new Error(`Could not load the model (${err.message}). Check your connection and run again.`); }
+        $('loader').hidden = true;
+        $('firstNote').hidden = true;
+      }
+      const toolsJson = JSON.stringify(tools);
+      const key = new Date().toDateString() + toolsJson;
+      if (key !== initKey) {
+        setStatus('Reading the tool definitions…', '', true);
+        await engine.call('init', { system: dateFact(), tools: toolsJson });
+        initKey = key;
+      }
+    }
+
+    function parseDefs(wantArray) {
+      let parsed;
+      try { parsed = JSON.parse($('defs').value); } catch (err) { throw new Error(`The JSON under "${$('defSummary').textContent}" does not parse: ${err.message}`); }
+      if (wantArray) {
+        if (!Array.isArray(parsed)) parsed = [parsed];
+      } else if (Array.isArray(parsed)) parsed = parsed[0];
+      if (!parsed || (wantArray && !parsed.length)) throw new Error('There is no tool definition to give the model.');
+      return parsed;
+    }
+
+    function confidence(c) {
+      if (typeof c !== 'number') return '';
+      return `<span class="conf" title="How sure the model is, 0 to 1">confidence <span class="track"><i style="width:${Math.round(c * 100)}%"></i></span> ${c.toFixed(2)}</span>`;
+    }
+
+    function metaLine(res, ms) {
+      const flags = [];
+      const v = res.validation || {};
+      if (v.negation) flags.push('<span class="pill warn" title="The request reads as asking for this not to happen">negated request</span>');
+      for (const rule of v.rules || []) flags.push(`<span class="pill" title="A check the engine applied to this answer">${esc(rule)}</span>`);
+      const speed = res.decode_tps ? `<span>${Math.round(res.decode_tps)} tokens/s</span>` : '';
+      return `<div class="meta">${confidence(res.confidence)}<span>${(ms / 1000).toFixed(2)} s</span>${speed}${flags.join('')}</div>`;
+    }
+
+    function argsList(args, flagged = new Set()) {
+      const entries = Object.entries(args || {});
+      if (!entries.length) return '';
+      return `<dl class="args">${entries.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${flagged.has(k) ? 'flag' : ''}">${esc(typeof v === 'string' ? v : JSON.stringify(v, null, 1))}${flagged.has(k) ? ' · not matched to the text' : ''}</dd>`).join('')}</dl>`;
+    }
+
+    // Paths like "calendar_event.start_time" that the engine could not ground.
+    function ungrounded(res, name) {
+      const out = new Set();
+      for (const path of res.validation?.ungrounded || []) {
+        const s = String(path);
+        if (s.startsWith(name + '.')) out.add(s.slice(name.length + 1).split('.')[0]);
+      }
+      return out;
+    }
+
+    function execute(call) {
+      const fn = SCENARIOS[scenarioKey].run[call.name];
+      if (!fn) return { result: { ok: true }, touched: [], note: 'no pretend device for this tool' };
+      const { touched = [], ...result } = fn(state, call.arguments || {});
+      return { result, touched };
+    }
+
+    function addTurn(html) {
+      const el = document.createElement('div');
+      el.className = 'turn';
+      el.innerHTML = html;
+      $('log').append(el);
+      return el;
+    }
+
+    function showRaw(label, value) {
+      rawLog.push(`// ${label}\n${JSON.stringify(value, null, 2)}`);
+      $('raw').textContent = rawLog.join('\n\n');
+      $('rawCard').hidden = false;
+    }
+
+    function callCard(call, opts = {}) {
+      const el = document.createElement('div');
+      el.className = 'call' + (opts.held ? ' held' : '');
+      el.innerHTML = `<div class="fn">${esc(call.name)}()${opts.held ? '<span class="tag">draft, held back</span>' : ''}</div>${argsList(call.arguments)}`;
+      return el;
+    }
+
+    function addResult(card, call) {
+      const { result, touched, note } = execute(call);
+      const out = document.createElement('div');
+      out.className = 'out';
+      out.innerHTML = `<small>${result.error ? 'device said no' : 'device answered'}</small><span class="mono">${esc(JSON.stringify(result))}</span>${note ? ` <span class="muted">(${esc(note)})</span>` : ''}`;
+      card.append(out);
+      renderWorld(touched);
+      return result;
+    }
+
+    async function runTools() {
+      const query = $('query').value.trim();
+      if (busy || !query) return;
+      setBusy(true);
+      $('log').innerHTML = '';
+      rawLog.length = 0;
+      try {
+        const tools = parseDefs(true);
+        await prepare(tools);
+        let input = query, fresh = true;
+        const seen = new Set();
+        // The model may ask for more after it sees a result, so loop, but not forever.
+        for (let step = 0; step < 4; step++) {
+          setStatus(step ? 'Showing the model the results…' : 'Thinking…', '', true);
+          const { value: res, ms } = await engine.call('complete', { text: input, fresh });
+          fresh = false;
+          showRaw(step ? 'after the tool results' : 'the request', res);
+          const calls = res.function_calls || [], held = res.suppressed_calls || [];
+          const turn = addTurn(step ? '<div class="said"><small>Then</small>the model saw the results</div>' : `<div class="said"><small>You</small>${esc(query)}</div>`);
+          const results = [];
+          for (const call of calls) {
+            const card = callCard(call);
+            turn.append(card);
+            results.push(addResult(card, call));
+          }
+          for (const call of held) {
+            const card = callCard(call, { held: true });
+            const btn = document.createElement('button');
+            btn.className = 'btn sm';
+            btn.textContent = 'Run it anyway';
+            btn.addEventListener('click', () => { btn.remove(); card.classList.remove('held'); card.querySelector('.tag')?.remove(); addResult(card, call); });
+            card.append(btn);
+            turn.append(card);
+          }
+          if (!calls.length && !held.length) {
+            turn.insertAdjacentHTML('beforeend', `<p class="none">${step ? 'Nothing more to do.' : 'No tool fits this request, so the model called nothing.'}</p>`);
+          }
+          if (res.reasoning) turn.insertAdjacentHTML('beforeend', `<p class="why"><b>Its reasoning</b>${esc(res.reasoning)}</p>`);
+          turn.insertAdjacentHTML('beforeend', metaLine(res, ms));
+          if (!calls.length) break;
+          const sig = JSON.stringify(calls);
+          if (seen.has(sig)) break;
+          seen.add(sig);
+          input = JSON.stringify(results);
+        }
+        setStatus('');
+      } catch (err) {
+        setStatus(err.message, 'err');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function runExtract() {
+      const text = $('source').value.trim();
+      if (busy || !text) return;
+      setBusy(true);
+      $('log').innerHTML = '';
+      rawLog.length = 0;
+      try {
+        const schema = parseDefs(false);
+        await prepare([schema]);
+        setStatus('Reading…', '', true);
+        const { value: res, ms } = await engine.call('complete', { text, fresh: true });
+        showRaw('extraction', res);
+        const held = !(res.function_calls || []).length;
+        const call = (res.function_calls || [])[0] || (res.suppressed_calls || [])[0];
+        const turn = addTurn('');
+        if (!call) {
+          turn.innerHTML = '<p class="none">The model found nothing in this text that fits the shape.</p>';
+        } else {
+          const card = document.createElement('div');
+          card.className = 'call' + (held ? ' held' : '');
+          card.innerHTML = `<div class="fn">${esc(call.name)}${held ? '<span class="tag">low confidence</span>' : ''}</div>${argsList(call.arguments, ungrounded(res, call.name)) || '<p class="none">No fields filled.</p>'}`;
+          turn.append(card);
+        }
+        if (res.reasoning) turn.insertAdjacentHTML('beforeend', `<p class="why"><b>Its reasoning</b>${esc(res.reasoning)}</p>`);
+        turn.insertAdjacentHTML('beforeend', metaLine(res, ms));
+        setStatus('');
+      } catch (err) {
+        setStatus(err.message, 'err');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    pickScenario('home');
+    $('source').value = SCHEMAS.event.text;
+  </script>
+</body>
+</html>

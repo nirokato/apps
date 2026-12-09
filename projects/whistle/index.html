@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>whistle — apps.andymolenda.com</title>
+  <meta name="description" content="Speak or drop in an audio file and a 17 MB speech model writes it down, with a time for every word. Runs in your browser; the audio never leaves your device.">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: dark; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f0f0c;
+      color: #e8e4d4;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      line-height: 1.5;
+    }
+    .container { max-width: 600px; width: 100%; padding: 2rem; }
+    @media (max-width: 600px) { .container { padding: 1.5rem 1rem; } }
+    h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .subtitle { color: #9a9686; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    a { color: #c4a24e; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .muted { color: #9a9686; }
+
+    .card {
+      background: #1a1a16;
+      border: 1px solid #2a2a24;
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+      font-size: 0.875rem;
+    }
+    @media (max-width: 600px) { .card { padding: 1rem; } }
+    .card h2, details > summary {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #c4a24e;
+    }
+    .card h2 { margin-bottom: 0.5rem; }
+    .card p + p { margin-top: 0.6rem; }
+    details > summary { cursor: pointer; }
+    details.inner { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #2a2a24; }
+    details.inner > summary { color: #9a9686; }
+
+    button, textarea, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    .btn {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #9a9686;
+      background: none;
+      border: 1px solid #2a2a24;
+      border-radius: 6px;
+      padding: 0.4rem 0.9rem;
+    }
+    .btn:hover:not(:disabled) { color: #e8e4d4; }
+    .btn.primary { color: #0f0f0c; background: #c4a24e; border-color: #c4a24e; }
+    .btn.primary:hover:not(:disabled) { color: #0f0f0c; background: #d4b25e; border-color: #d4b25e; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn.sm { font-size: 0.7rem; padding: 0.2rem 0.6rem; }
+
+    .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .chip {
+      position: relative; display: inline-flex; align-items: center; min-height: 2rem; padding: 0 0.8rem;
+      border: 1px solid #2a2a24; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #9a9686;
+      background: none; cursor: pointer; white-space: nowrap; user-select: none; -webkit-user-select: none;
+    }
+    .chip input { position: absolute; opacity: 0; pointer-events: none; }
+    .chip:has(input:checked) { color: #e8e4d4; border-color: #c4a24e; background: rgba(196, 162, 78, 0.12); }
+    .chip:has(input:focus-visible) { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    @media (pointer: coarse) {
+      .chip { min-height: 2.5rem; }
+      .btn.sm { min-height: 2.5rem; padding: 0.2rem 0.9rem; font-size: 0.75rem; }
+      details.inner > summary { padding: 0.7rem 0; margin: -0.7rem 0; }
+      .rec { min-height: 2.75rem; }
+    }
+    .examples { margin-top: 0.75rem; }
+    .examples .chip { font-weight: 400; white-space: normal; text-align: left; border-radius: 6px; padding: 0.3rem 0.6rem; min-height: 0; line-height: 1.35; }
+    .examples .chip:hover { color: #e8e4d4; border-color: #9a9686; }
+    .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9a9686; margin: 1rem 0 0.4rem; }
+
+    textarea, input[type="text"] {
+      width: 100%; color: #e8e4d4; background: #0f0f0c; border: 1px solid #2a2a24; border-radius: 6px;
+      padding: 0.55rem 0.7rem; font-size: 0.9rem; resize: vertical;
+    }
+    textarea.code { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; line-height: 1.5; color: #9a9686; min-height: 12rem; white-space: pre; margin-top: 0.75rem; }
+    .ask { display: flex; gap: 0.5rem; margin-top: 0.75rem; align-items: flex-start; }
+    .ask textarea { min-height: 2.6rem; }
+    .ask .btn { flex: none; padding: 0.6rem 1rem; }
+    .actions { display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .status { font-size: 0.8rem; color: #9a9686; min-width: 0; overflow-wrap: anywhere; }
+    /* Stays in the page when empty (it is a live region) but takes no room. */
+    p.status { margin-top: 0.75rem; }
+    p.status:empty { margin-top: 0; }
+    .status.err { color: #e0705a; }
+    .spinner {
+      display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.45em;
+      border: 2px solid #2a2a24; border-top-color: #c4a24e; border-radius: 50%;
+      animation: spin 0.8s linear infinite; vertical-align: -0.05em;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+    .loader { margin-top: 1rem; display: grid; gap: 0.6rem; }
+    .load-top { display: flex; justify-content: space-between; gap: 1rem; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #9a9686; margin-bottom: 0.25rem; }
+    .bar { height: 4px; background: #2a2a24; border-radius: 2px; overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 0; background: #c4a24e; transition: width 0.15s linear; }
+    .first-note { margin-top: 0.75rem; font-size: 0.75rem; color: #9a9686; }
+    .row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .rec {
+      display: inline-flex; align-items: center; gap: 0.55rem; font-size: 0.9rem; font-weight: 600;
+      color: #0f0f0c; background: #c4a24e; border: 1px solid #c4a24e; border-radius: 999px; padding: 0.6rem 1.2rem;
+    }
+    .rec:hover:not(:disabled) { background: #d4b25e; border-color: #d4b25e; }
+    .rec:disabled { opacity: 0.45; cursor: default; }
+    .rec .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #0f0f0c; }
+    .rec.on { color: #e8e4d4; background: none; border-color: #e0705a; }
+    .rec.on:hover:not(:disabled) { background: rgba(224, 112, 90, 0.12); border-color: #e0705a; }
+    .rec.on .dot { border-radius: 2px; background: #e0705a; animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) { .rec.on .dot { animation: none; } }
+    .or { color: #9a9686; font-size: 0.8rem; }
+    .meter { flex: 1; min-width: 6rem; height: 4px; background: #2a2a24; border-radius: 2px; overflow: hidden; }
+    .meter i { display: block; height: 100%; width: 0; background: #c4a24e; transition: width 0.08s linear; }
+    .time { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: #9a9686; min-width: 2.6rem; }
+    .drop { margin-top: 0.9rem; border: 1px dashed #2a2a24; border-radius: 8px; padding: 0.8rem 1rem; text-align: center; color: #9a9686; font-size: 0.8rem; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+    .drop:hover, .drop.drag { border-color: #c4a24e; background: rgba(196, 162, 78, 0.05); }
+    .drop:focus-visible { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    .drop.off { opacity: 0.45; cursor: default; pointer-events: none; }
+    .opts { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
+    .opts .hint { font-size: 0.75rem; color: #9a9686; margin-top: 0.3rem; }
+
+    .live { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #2a2a24; font-size: 1rem; min-height: 3rem; overflow-wrap: anywhere; }
+    .live .pending { color: #9a9686; }
+    .live .ph { color: #9a9686; font-size: 0.85rem; }
+
+    audio { width: 100%; margin-bottom: 0.9rem; }
+    .words { font-size: 1.05rem; line-height: 1.9; overflow-wrap: anywhere; }
+    .words span { border-radius: 3px; padding: 0.1rem 0.12rem; cursor: pointer; transition: background 0.1s; }
+    .words span:hover { background: #24241f; }
+    .words span.low { text-decoration: underline dotted #e0705a; text-underline-offset: 0.25em; }
+    .words span.now { background: #c4a24e; color: #0f0f0c; }
+    .words.plain span { cursor: default; }
+    .hint { font-size: 0.75rem; color: #9a9686; margin-top: 0.75rem; }
+    .meta { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid #2a2a24; display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #9a9686; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 1.25rem; transform: translate(-50%, 1rem); z-index: 20; max-width: calc(100vw - 2rem);
+      background: #e8e4d4; color: #0f0f0c; font-size: 0.8rem; font-weight: 600; border-radius: 999px; padding: 0.45rem 1rem;
+      opacity: 0; pointer-events: none; transition: opacity 0.15s, transform 0.15s;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .back { margin-top: 2rem; text-align: center; font-size: 0.8rem; }
+    .back a { color: #9a9686; text-decoration: none; }
+    .back a:hover { color: #c4a24e; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>whistle</h1>
+    <p class="subtitle">Speak, or drop in a recording, and a 17&nbsp;MB model writes it down with a time for every word. It runs in your browser; the audio never leaves your device.</p>
+
+    <section class="card">
+      <div class="row">
+        <button class="rec" id="rec"><span class="dot"></span><span id="recLabel">Record</span></button>
+        <span class="time" id="recTime" hidden>0:00</span>
+        <div class="meter" id="meter" hidden aria-hidden="true"><i id="meterBar"></i></div>
+      </div>
+      <div class="drop" id="drop" role="button" tabindex="0">
+        <input type="file" id="file" accept="audio/*,video/*" hidden>
+        <span id="dropText">Or drop in an audio file, or tap to browse</span>
+      </div>
+
+      <details class="inner">
+        <summary>Language and hints</summary>
+        <div class="opts">
+          <div>
+            <div class="chips" id="langs" role="radiogroup" aria-label="Spoken language"></div>
+            <p class="hint">Leave it on Detect unless the guess is wrong. Set these before you record or pick a file.</p>
+          </div>
+          <div>
+            <input type="text" id="keywords" aria-label="Words to listen for" placeholder="Words to listen for">
+            <p class="hint">Names and jargon the model might mishear, separated by commas.</p>
+          </div>
+        </div>
+      </details>
+
+      <p class="status" id="status" role="status"></p>
+      <div class="loader" id="loader" hidden></div>
+      <p class="first-note" id="firstNote">The first run downloads the model (about 18&nbsp;MB) and keeps it in this browser for next time.</p>
+
+      <div class="live" id="live" hidden aria-live="polite"></div>
+    </section>
+
+    <section class="card" id="result" hidden>
+      <audio id="player" controls preload="metadata"></audio>
+      <div class="words" id="words"></div>
+      <p class="hint" id="wordsHint">Tap or click a word to play from there. Dotted words are ones the model was less sure of.</p>
+      <div class="actions">
+        <button class="btn sm" id="copy">Copy text</button>
+        <button class="btn sm" id="srt">Save .srt</button>
+        <button class="btn sm" id="vtt">Save .vtt</button>
+      </div>
+      <div class="meta" id="meta"></div>
+    </section>
+
+    <section class="card">
+      <h2>How it works</h2>
+      <p><a href="https://huggingface.co/Cactus-Compute/whistle">Whistle</a> is a small speech model from Cactus Compute. It transcribes English, German, French, Spanish, Italian, Dutch and Polish, works out which one it is hearing, and can say when each word starts and ends.</p>
+      <p>While you record, the page hands the model about a second of sound at a time and shows what it has so far; the grey tail is still a guess. When you stop, the whole recording is transcribed once more in one pass, which is the more accurate result and the one with word times. A recording stops itself at 5 minutes, and only the first 15 minutes of a file are used.</p>
+      <p>The engine is Cactus's WebAssembly runtime (1.4&nbsp;MB, served from this site). The weights (16.9&nbsp;MB) come from Hugging Face on the first run, are checked against a known SHA-256, and are then kept in this browser. Audio is turned into 16&nbsp;kHz mono samples here and handed to the model in a background worker.</p>
+      <p class="muted">Engine and weights are Apache-2.0, &copy; Cactus Compute. See also <a href="https://needle.apps.andymolenda.com">needle</a> (tool calling), <a href="https://mirage.apps.andymolenda.com">mirage</a> (vision) and <a href="https://cactus.apps.andymolenda.com">cactus</a> (all three together).</p>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <p class="back"><a href="https://apps.andymolenda.com">&larr; apps.andymolenda.com</a></p>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    // ---- engine client -----------------------------------------------------
+
+    const PARTS = { engine: 'cactus.wasm · engine', whistle: 'whistle.cact · weights' };
+    const engine = (() => {
+      let worker = null, seq = 0, loading = null, ready = false;
+      const pending = new Map();
+      function start() {
+        worker = new Worker('worker.js');
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'progress') showProgress(data);
+          else if (data.type === 'ready') { ready = true; loading?.resolve(); }
+          else if (data.type === 'result') { pending.get(data.id)?.resolve(data); pending.delete(data.id); }
+          else if (data.type === 'error') {
+            const err = new Error(data.message);
+            if (data.id == null) { loading?.reject(err); loading = null; }
+            else { pending.get(data.id)?.reject(err); pending.delete(data.id); }
+          }
+        };
+        worker.onerror = (e) => {
+          const err = new Error(e.message || 'the engine worker failed to start');
+          loading?.reject(err); loading = null;
+          for (const p of pending.values()) p.reject(err);
+          pending.clear();
+        };
+      }
+      return {
+        get ready() { return ready; },
+        load(models) {
+          if (ready) return Promise.resolve();
+          if (!loading) {
+            if (!worker) start();
+            let resolve, reject;
+            const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+            loading = { promise, resolve, reject };
+            worker.postMessage({ type: 'load', models });
+          }
+          return loading.promise;
+        },
+        call(op, args = {}) {
+          return new Promise((resolve, reject) => {
+            const id = ++seq;
+            pending.set(id, { resolve, reject });
+            worker.postMessage({ type: 'call', id, op, ...args });
+          });
+        },
+      };
+    })();
+
+    function showProgress({ part, received, total, cached }) {
+      const loader = $('loader');
+      loader.hidden = false;
+      let row = loader.querySelector(`[data-part="${part}"]`);
+      if (!row) {
+        row = document.createElement('div');
+        row.dataset.part = part;
+        row.innerHTML = `<div class="load-top"><span>${esc(PARTS[part] || part)}</span><span class="pct">&mdash;</span></div><div class="bar"><i></i></div>`;
+        loader.append(row);
+      }
+      const frac = total ? Math.min(1, received / total) : 0;
+      row.querySelector('i').style.width = `${(frac * 100).toFixed(1)}%`;
+      row.querySelector('.pct').textContent = cached ? 'from this browser' : total ? `${(received / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB` : `${(received / 1e6).toFixed(1)} MB`;
+    }
+
+    function setStatus(text, kind = '', busy = false) {
+      const el = $('status');
+      el.className = 'status' + (kind ? ' ' + kind : '');
+      el.innerHTML = (busy ? '<span class="spinner"></span>' : '') + esc(text);
+    }
+
+    let toastTimer = 0;
+    function toast(text) {
+      const el = $('toast');
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    // ---- options -----------------------------------------------------------
+
+    const RATE = 16000;
+    const MAX_RECORD_S = 300;    // a recording stops itself here
+    const MAX_FILE_S = 900;      // longer files are cut to this
+    const LANGS = { '': 'Detect', en: 'English', de: 'German', fr: 'French', es: 'Spanish', it: 'Italian', nl: 'Dutch', pl: 'Polish' };
+    $('langs').innerHTML = Object.entries(LANGS).map(([k, v], i) => `<label class="chip"><input type="radio" name="lang" value="${k}"${i ? '' : ' checked'}>${v}</label>`).join('');
+    const language = () => document.querySelector('input[name="lang"]:checked').value || null;
+    const keywords = () => {
+      const list = $('keywords').value.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+      return list.length ? list : null;
+    };
+
+    let busy = false;        // a transcription is running
+    let recording = null;    // live capture state
+    let last = null;         // { result, seconds }
+    let audioUrl = null;
+
+    // While busy, Record and the file box are off.
+    function setBusy(on) {
+      busy = on;
+      $('rec').disabled = on;
+      $('drop').classList.toggle('off', on);
+      $('drop').setAttribute('aria-disabled', on);
+      $('drop').tabIndex = on ? -1 : 0;
+    }
+
+    async function ensureModel() {
+      if (engine.ready) return;
+      setStatus('Loading the model…', '', true);
+      try {
+        await engine.load(['whistle']);
+      } catch (err) {
+        $('loader').hidden = true;
+        throw new Error(`Could not load the model (${err.message}). Check your connection and try again.`);
+      }
+      $('loader').hidden = true;
+      $('firstNote').hidden = true;
+    }
+
+    // ---- audio in ----------------------------------------------------------
+
+    // Averages each run of input samples that lands on one 16 kHz output sample.
+    // Crude next to a real resampler, but speech survives it and it works on a
+    // stream. Keeps the fraction between calls.
+    function makeDownsampler(inRate) {
+      const step = inRate / RATE;
+      let pos = 0, sum = 0, n = 0;
+      return (input) => {
+        const out = new Float32Array(Math.ceil((input.length + 1) / step) + 1);
+        let o = 0;
+        for (let i = 0; i < input.length; i++) {
+          sum += input[i]; n++;
+          pos += 1;
+          if (pos >= step) { out[o++] = sum / n; sum = 0; n = 0; pos -= step; }
+        }
+        return out.subarray(0, o);
+      };
+    }
+
+    function concat(chunks, total) {
+      const out = new Float32Array(total);
+      let at = 0;
+      for (const c of chunks) { out.set(c, at); at += c.length; }
+      return out;
+    }
+
+    // Any file the browser can decode, as 16 kHz mono.
+    async function decodeFile(file) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      let decoded;
+      try {
+        decoded = await ctx.decodeAudioData(await file.arrayBuffer());
+      } catch {
+        throw new Error('This browser cannot decode that file. Try WAV, MP3, M4A, FLAC or Ogg.');
+      } finally {
+        ctx.close();
+      }
+      const seconds = Math.min(decoded.duration, MAX_FILE_S);
+      const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(seconds * RATE)), RATE);
+      const src = offline.createBufferSource();
+      src.buffer = decoded;
+      src.connect(offline.destination);
+      src.start();
+      const rendered = await offline.startRendering();
+      return { pcm: rendered.getChannelData(0).slice(), cut: decoded.duration > MAX_FILE_S };
+    }
+
+    function wavBlob(pcm) {
+      const buf = new ArrayBuffer(44 + pcm.length * 2);
+      const v = new DataView(buf);
+      const tag = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+      tag(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); tag(8, 'WAVE'); tag(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      tag(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+      for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    // ---- recording ---------------------------------------------------------
+
+    const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
+      process(inputs) { const ch = inputs[0][0]; if (ch) this.port.postMessage(ch.slice()); return true; }
+    });`;
+
+    const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+    let starting = false;    // between the Record click and the microphone opening
+    async function startRecording() {
+      if (busy || recording || starting) return;
+      starting = true;
+      try { await openMic(); } catch (err) { setStatus(`Could not start recording: ${err.message}`, 'err'); } finally { starting = false; }
+    }
+
+    async function openMic() {
+      if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
+        setStatus('This browser cannot record here. Drop in a file instead.', 'err');
+        return;
+      }
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      } catch (err) {
+        setStatus(err.name === 'NotAllowedError' ? 'Microphone access was refused. Allow it for this site, or drop in a file.' : `No microphone: ${err.message}`, 'err');
+        return;
+      }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' }));
+      try {
+        await ctx.audioWorklet.addModule(url);
+      } catch (err) {
+        // Let go of the microphone, or its indicator stays lit with nothing recording.
+        stream.getTracks().forEach((t) => t.stop());
+        ctx.close();
+        setStatus(`Could not start recording (${err.message}). You can drop in a file instead.`, 'err');
+        return;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      const source = ctx.createMediaStreamSource(stream);
+      const tap = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 0 });
+      const down = makeDownsampler(ctx.sampleRate);
+      const rec = recording = {
+        stream, ctx, chunks: [], total: 0, fresh: [], freshLen: 0, sending: false, stopped: false,
+        committed: '', pending: '', started: performance.now(), lang: language(), kw: keywords(), level: 0,
+      };
+      tap.port.onmessage = ({ data }) => {
+        if (rec.stopped) return;
+        const pcm = down(data).slice();
+        let peak = 0;
+        for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+        rec.level = Math.max(peak, rec.level * 0.85);
+        rec.chunks.push(pcm); rec.total += pcm.length;
+        rec.fresh.push(pcm); rec.freshLen += pcm.length;
+        pump(rec);
+        if (rec.total >= MAX_RECORD_S * RATE) stopRecording();
+      };
+      source.connect(tap);
+
+      $('player').pause();
+      $('rec').classList.add('on');
+      $('recLabel').textContent = 'Stop';
+      $('recTime').hidden = false;
+      $('meter').hidden = false;
+      $('drop').hidden = true;
+      $('result').hidden = true;
+      $('live').hidden = false;
+      $('live').innerHTML = '<span class="ph">Listening…</span>';
+      setStatus('');
+      rec.timer = setInterval(() => {
+        $('recTime').textContent = mmss(rec.total / RATE);
+        $('meterBar').style.width = `${Math.min(100, rec.level * 140)}%`;
+      }, 100);
+      // The model loads while you talk; the first seconds just wait in the queue.
+      ensureModel().then(() => { if (!rec.stopped) setStatus(''); pump(rec); }).catch((err) => { setStatus(err.message, 'err'); });
+    }
+
+    // Send what has piled up since the last answer, about a second at a time.
+    // If the model falls behind, the next chunk is simply longer.
+    async function pump(rec) {
+      if (rec.sending || rec.stopped || !engine.ready || rec.freshLen < RATE) return;
+      rec.sending = true;
+      const pcm = concat(rec.fresh, rec.freshLen);
+      rec.fresh = []; rec.freshLen = 0;
+      try {
+        const { value } = await engine.call('stream', { pcm, language: rec.lang, keywords: rec.kw });
+        if (value.text) rec.committed += (rec.committed ? ' ' : '') + value.text;
+        rec.pending = value.pending || '';
+        if (!rec.stopped) {
+          $('live').innerHTML = rec.committed || rec.pending
+            ? `${esc(rec.committed)} <span class="pending">${esc(rec.pending)}</span>`
+            : '<span class="ph">Listening…</span>';
+        }
+      } catch (err) {
+        setStatus(err.message, 'err');
+      } finally {
+        rec.sending = false;
+      }
+      pump(rec);
+    }
+
+    async function stopRecording() {
+      const rec = recording;
+      if (!rec || rec.stopped) return;
+      rec.stopped = true;
+      recording = null;
+      clearInterval(rec.timer);
+      rec.stream.getTracks().forEach((t) => t.stop());
+      rec.ctx.close();
+      $('rec').classList.remove('on');
+      $('recLabel').textContent = 'Record';
+      $('recTime').hidden = true;
+      $('meter').hidden = true;
+      $('drop').hidden = false;
+      const pcm = concat(rec.chunks, rec.total);
+      if (pcm.length < RATE * 0.4) {
+        $('live').hidden = true;
+        setStatus('That was too short to transcribe.', 'err');
+        if (engine.ready) engine.call('streamStop').catch(() => {});
+        return;
+      }
+      setBusy(true);
+      setStatus('Finishing…', '', true);
+      try {
+        await ensureModel();
+        await engine.call('streamStop').catch(() => {});
+        await transcribe(pcm, wavBlob(pcm), 'recording', rec.lang, rec.kw);
+      } catch (err) {
+        $('live').hidden = true;
+        setStatus(err.message, 'err');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    $('rec').addEventListener('click', () => (recording ? stopRecording() : startRecording()));
+
+    // ---- files -------------------------------------------------------------
+
+    async function openFile(file) {
+      if (!file || busy || recording || starting) return;
+      $('player').pause();
+      $('result').hidden = true;
+      $('live').hidden = true;
+      setBusy(true);
+      try {
+        setStatus('Decoding the audio…', '', true);
+        const [{ pcm, cut }] = await Promise.all([decodeFile(file), ensureModel()]);
+        if (pcm.length < RATE * 0.4) throw new Error('That file has under half a second of audio.');
+        await transcribe(pcm, file, file.name, language(), keywords(), cut);
+      } catch (err) {
+        setStatus(err.message, 'err');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    const drop = $('drop');
+    drop.addEventListener('click', () => $('file').click());
+    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+    $('file').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
+    for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('drag'); });
+    for (const type of ['dragleave', 'drop']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove('drag'); });
+    drop.addEventListener('drop', (e) => openFile(e.dataTransfer.files[0]));
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => e.preventDefault());
+
+    // ---- the transcript ----------------------------------------------------
+
+    async function transcribe(pcm, blob, name, lang, kw, cut = false) {
+      const seconds = pcm.length / RATE;
+      const started = performance.now();
+      const tick = setInterval(() => setStatus(`Transcribing ${mmss(seconds)} of audio… ${((performance.now() - started) / 1000).toFixed(0)} s`, '', true), 500);
+      setStatus(`Transcribing ${mmss(seconds)} of audio…`, '', true);
+      try {
+        const { value, ms } = await engine.call('transcribe', { pcm, language: lang, keywords: kw, words: true });
+        show(value, blob, name, seconds, ms, cut);
+        setStatus('');
+      } finally {
+        clearInterval(tick);
+      }
+    }
+
+    function show(result, blob, name, seconds, ms, cut) {
+      last = { result, name };
+      nowEl = null;
+      $('live').hidden = true;
+      $('result').hidden = false;
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      audioUrl = URL.createObjectURL(blob);
+      $('player').src = audioUrl;
+      const words = result.words || [];
+      const el = $('words');
+      if (words.length) {
+        el.className = 'words';
+        el.innerHTML = words.map((w, i) => `<span data-i="${i}" class="${w.probability < 0.6 ? 'low' : ''}" title="${w.start.toFixed(2)} s · ${Math.round(w.probability * 100)}% sure">${esc(w.word)}</span>`).join(' ');
+      } else {
+        el.className = 'words plain';
+        el.innerHTML = result.text ? esc(result.text) : '<span class="muted">No speech found in this audio.</span>';
+      }
+      $('wordsHint').hidden = !words.length;
+      for (const id of ['copy', 'srt', 'vtt']) $(id).disabled = !result.text;
+      const speed = seconds / (ms / 1000);
+      $('meta').innerHTML = [
+        `language ${esc(LANGS[result.language] || result.language || '?')}`,
+        `${mmss(seconds)} of audio`,
+        `${(ms / 1000).toFixed(1)} s to transcribe`,
+        `${speed >= 10 ? Math.round(speed) : speed.toFixed(1)}× real time`,
+        cut ? `only the first ${MAX_FILE_S / 60} minutes were used` : '',
+      ].filter(Boolean).map((t) => `<span>${t}</span>`).join('');
+    }
+
+    const player = $('player');
+    $('words').addEventListener('click', (e) => {
+      const span = e.target.closest('span[data-i]');
+      if (!span || !last) return;
+      player.currentTime = last.result.words[+span.dataset.i].start;
+      player.play().catch(() => {});
+    });
+    let nowEl = null;
+    function follow() {
+      const words = last?.result.words;
+      if (words?.length) {
+        const t = player.currentTime;
+        // Words are in time order: the current one is the last that has started.
+        let lo = 0, hi = words.length - 1, at = -1;
+        while (lo <= hi) { const mid = (lo + hi) >> 1; if (words[mid].start <= t) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+        const el = at >= 0 && t <= words[at].end + 0.4 ? $('words').children[at] : null;
+        if (el !== nowEl) { nowEl?.classList.remove('now'); el?.classList.add('now'); nowEl = el; }
+      }
+      if (!player.paused) requestAnimationFrame(follow);
+    }
+    player.addEventListener('play', follow);
+    player.addEventListener('seeked', follow);
+    player.addEventListener('ended', () => { nowEl?.classList.remove('now'); nowEl = null; });
+
+    // ---- export ------------------------------------------------------------
+
+    // Group words into subtitle cues: break at sentence ends, long gaps, or
+    // when a cue gets long.
+    function cues(words) {
+      const out = [];
+      let cur = null;
+      for (const w of words) {
+        if (cur && (w.start - cur.end > 1 || cur.words.length >= 10 || w.end - cur.start > 5)) { out.push(cur); cur = null; }
+        if (!cur) cur = { start: w.start, end: w.end, words: [] };
+        cur.words.push(w.word);
+        cur.end = Math.max(cur.end, w.end);
+        if (/[.!?]$/.test(w.word)) { out.push(cur); cur = null; }
+      }
+      if (cur) out.push(cur);
+      return out;
+    }
+    function stamp(t, sep) {
+      const ms = Math.round(t * 1000), p = (n, w = 2) => String(n).padStart(w, '0');
+      return `${p(Math.floor(ms / 3600000))}:${p(Math.floor(ms / 60000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
+    }
+    function save(text, ext) {
+      const base = (last.name || 'transcript').replace(/\.[^.]+$/, '');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      a.download = `${base}.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    $('copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(last.result.text); toast('Copied'); } catch { toast('Could not copy'); }
+    });
+    $('srt').addEventListener('click', () => save(cues(last.result.words || []).map((c, i) => `${i + 1}\n${stamp(c.start, ',')} --> ${stamp(c.end, ',')}\n${c.words.join(' ')}\n`).join('\n'), 'srt'));
+    $('vtt').addEventListener('click', () => save('WEBVTT\n\n' + cues(last.result.words || []).map((c) => `${stamp(c.start, '.')} --> ${stamp(c.end, '.')}\n${c.words.join(' ')}\n`).join('\n'), 'vtt'));
+  </script>
+</body>
+</html>

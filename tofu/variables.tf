@@ -18,7 +18,7 @@ variable "domain" {
 variable "projects" {
   description = "Map of project names. Key = project name, used as subdomain under apps.andymolenda.com. 'homepage' is special — serves apps.andymolenda.com root."
   type        = set(string)
-  default     = ["homepage", "clock", "weft", "peer-drop", "trove", "zmk-keymap", "bubble-share", "github-uptime", "mirage", "reader"]
+  default     = ["homepage", "clock", "weft", "peer-drop", "trove", "zmk-keymap", "bubble-share", "github-uptime", "mirage", "reader", "needle", "whistle", "cactus"]
 }
 
 variable "kv_projects" {
