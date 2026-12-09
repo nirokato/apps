@@ -66,6 +66,13 @@
     .btn.primary:hover:not(:disabled) { color: #0f0f0c; background: #d4b25e; border-color: #d4b25e; }
     .btn:disabled { opacity: 0.45; cursor: default; }
     .btn.sm { font-size: 0.7rem; padding: 0.2rem 0.6rem; }
+    /* Fingers need bigger targets, and iOS zooms into fields under 16px. */
+    @media (pointer: coarse) {
+      .btn, .btn.sm { min-height: 2.5rem; }
+      .btn.sm { font-size: 0.75rem; padding: 0.2rem 0.8rem; }
+      textarea:not(.code) { font-size: 1rem; }
+      details > summary { padding: 0.6rem 0; margin: -0.6rem 0; }
+    }
 
     .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
     .chip {
@@ -76,10 +83,12 @@
     .chip input { position: absolute; opacity: 0; pointer-events: none; }
     .chip:has(input:checked) { color: #e8e4d4; border-color: #c4a24e; background: rgba(196, 162, 78, 0.12); }
     .chip:has(input:focus-visible) { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    .chip:has(input:disabled), .examples.busy .chip { opacity: 0.45; cursor: default; }
     @media (pointer: coarse) { .chip { min-height: 2.5rem; } }
     .examples { margin-top: 0.75rem; }
     .examples .chip { font-weight: 400; white-space: normal; text-align: left; border-radius: 6px; padding: 0.3rem 0.6rem; min-height: 0; line-height: 1.35; }
-    .examples .chip:hover { color: #e8e4d4; border-color: #9a9686; }
+    .examples:not(.busy) .chip:hover { color: #e8e4d4; border-color: #9a9686; }
+    @media (pointer: coarse) { .examples .chip { min-height: 2.5rem; padding: 0.4rem 0.7rem; } }
     .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9a9686; margin: 1rem 0 0.4rem; }
 
     textarea, input[type="text"] {
@@ -88,7 +97,7 @@
     }
     textarea.code { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; line-height: 1.5; color: #9a9686; min-height: 12rem; white-space: pre; margin-top: 0.75rem; }
     .ask { display: flex; gap: 0.5rem; margin-top: 0.75rem; align-items: flex-start; }
-    .ask textarea { min-height: 2.6rem; }
+    .ask textarea { min-height: 2.6rem; line-height: 1.4; }
     .ask .btn { flex: none; padding: 0.6rem 1rem; }
     .actions { display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
     .status { font-size: 0.8rem; color: #9a9686; min-width: 0; overflow-wrap: anywhere; }
@@ -131,8 +140,8 @@
     .args dt { color: #9a9686; }
     .args dd { overflow-wrap: anywhere; white-space: pre-wrap; }
     .args dd.flag { color: #e0705a; }
-    .call .out { margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed #2a2a24; font-size: 0.8rem; }
-    .call .out small { color: #9a9686; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.06em; margin-right: 0.4rem; }
+    .call .out { margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed #2a2a24; font-size: 0.8rem; overflow-wrap: anywhere; }
+    .call .out small { color: #9a9686; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.06em; margin-right: 0.4rem; white-space: nowrap; }
     .call .btn { margin-top: 0.45rem; }
     .why { margin-top: 0.5rem; font-size: 0.8rem; color: #9a9686; overflow-wrap: anywhere; }
     .why b { font-weight: 600; color: #9a9686; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.06em; margin-right: 0.4rem; }
@@ -171,7 +180,7 @@
           <textarea id="query" rows="1" aria-label="Your request" placeholder="Type a request"></textarea>
           <button class="btn primary" id="run">Run</button>
         </div>
-        <div class="chips examples" id="examples" aria-label="Example requests"></div>
+        <div class="chips examples" id="examples" role="group" aria-label="Example requests"></div>
       </div>
 
       <div id="extractPane" hidden>
@@ -184,7 +193,7 @@
 
       <div class="actions"><span class="status" id="status" role="status"></span></div>
       <div class="loader" id="loader" hidden></div>
-      <p class="first-note" id="firstNote">The first run downloads the model (about 37&nbsp;MB) and keeps it in this browser for next time.</p>
+      <p class="first-note" id="firstNote">The first run downloads the model and its engine (about 37&nbsp;MB together). The model is then kept in this browser for next time.</p>
 
       <div id="log" aria-live="polite"></div>
 
@@ -203,7 +212,7 @@
     <section class="card">
       <h2>How it works</h2>
       <p><a href="https://huggingface.co/Cactus-Compute/needle3">Needle 3</a> is a 121-million-parameter model from Cactus Compute, built for one job: read a request, choose from the functions it was given, and fill in the arguments. It does not chat. When nothing fits it calls nothing, and when it is unsure the engine holds the call back and shows it here as a draft you can run anyway.</p>
-      <p>In tool calling, each call runs against a pretend device on this page and the result goes back to the model, which may then call something else. In extraction, the "tool" is just a shape to fill in; values the engine could not find in your text are marked.</p>
+      <p>In tool calling, each call runs against a pretend device on this page and the result goes back to the model, which may then call something else. In extraction, the "tool" is just a shape to fill in; values the engine could not match to your text are marked.</p>
       <p>The engine is Cactus's WebAssembly runtime (1.4&nbsp;MB, served from this site). The weights (35.3&nbsp;MB) come from Hugging Face on the first run, are checked against a known SHA-256, and are then kept in this browser.</p>
       <p class="muted">Engine and weights are Apache-2.0, &copy; Cactus Compute. See also <a href="https://whistle.apps.andymolenda.com">whistle</a> (speech), <a href="https://mirage.apps.andymolenda.com">mirage</a> (vision) and <a href="https://cactus.apps.andymolenda.com">cactus</a> (all three together).</p>
     </section>
@@ -270,7 +279,7 @@
       if (!row) {
         row = document.createElement('div');
         row.dataset.part = part;
-        row.innerHTML = `<div class="load-top"><span>${esc(PARTS[part] || part)}</span><span class="pct">&mdash;</span></div><div class="bar"><i></i></div>`;
+        row.innerHTML = `<div class="load-top"><span>${esc(PARTS[part] || part)}</span><span class="pct">&hellip;</span></div><div class="bar"><i></i></div>`;
         loader.append(row);
       }
       const frac = total ? Math.min(1, received / total) : 0;
@@ -476,15 +485,32 @@
     const edited = { tools: {}, extract: {} };   // user-edited JSON per scenario / shape
     const rawLog = [];
 
+    // Tile id -> time its highlight ends. Kept outside the markup so that a
+    // second call, or the timer tick, re-rendering the panel does not drop it.
+    const flashing = new Map();
+    const FLASH_MS = 1200;
+
     function renderWorld(touched = []) {
+      const now = Date.now();
+      for (const id of touched) flashing.set(id, now + FLASH_MS);
       const tiles = SCENARIOS[scenarioKey].view(state);
       $('world').innerHTML = tiles.map((t) => `
-        <div class="tile${t.wide ? ' wide' : ''}${touched.includes(t.id) ? ' flash' : ''}" data-id="${esc(t.id)}">
+        <div class="tile${t.wide ? ' wide' : ''}${flashing.get(t.id) > now ? ' flash' : ''}" data-id="${esc(t.id)}">
           <div class="k">${esc(t.k)}</div>
           ${t.list ? (t.list.length ? `<ul>${t.list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<div class="v off">${esc(t.empty)}</div>`)
                    : `<div class="v${t.off ? ' off' : ''}">${esc(t.v)}</div>`}
         </div>`).join('');
-      if (touched.length) setTimeout(() => document.querySelectorAll('.tile.flash').forEach((el) => el.classList.remove('flash')), 1200);
+      if (touched.length) setTimeout(() => {
+        const t = Date.now();
+        document.querySelectorAll('.tile.flash').forEach((el) => { if (!(flashing.get(el.dataset.id) > t)) el.classList.remove('flash'); });
+      }, FLASH_MS + 50);
+    }
+
+    // Grow the request box to fit what is in it.
+    function fitQuery() {
+      const el = $('query');
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight + 2}px`;
     }
     // Keep running timers ticking.
     setInterval(() => { if (mode === 'tools' && scenarioKey === 'kitchen' && state.timers.length) renderWorld(); }, 1000);
@@ -512,10 +538,12 @@
     function pickScenario(key) {
       scenarioKey = key;
       state = SCENARIOS[key].state();
+      flashing.clear();
       renderWorld();
       $('examples').innerHTML = SCENARIOS[key].examples.map((q) => `<button class="chip" type="button">${esc(q)}</button>`).join('');
       $('query').value = '';
       showMode();
+      fitQuery();
     }
 
     function pickSchema(key) {
@@ -534,9 +562,11 @@
       const chip = e.target.closest('.chip');
       if (!chip || busy) return;
       $('query').value = chip.textContent;
+      fitQuery();
       runTools();
     });
     $('query').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runTools(); } });
+    $('query').addEventListener('input', fitQuery);
     $('run').addEventListener('click', runTools);
     $('extract').addEventListener('click', runExtract);
 
@@ -546,6 +576,9 @@
       busy = on;
       $('run').disabled = on;
       $('extract').disabled = on;
+      // Switching device or mode mid-run would send the calls to the wrong place.
+      document.querySelectorAll('.chips input').forEach((el) => { el.disabled = on; });
+      $('examples').classList.toggle('busy', on);
     }
 
     // The engine's own Python binding prefixes the local date the same way, so
@@ -558,7 +591,7 @@
     async function prepare(tools) {
       if (!engine.ready) {
         setStatus('Loading the model…', '', true);
-        await engine.load(['needle3']);
+        try { await engine.load(['needle3']); } catch (err) { throw new Error(`Could not load the model (${err.message}). Check your connection and run again.`); }
         $('loader').hidden = true;
         $('firstNote').hidden = true;
       }
@@ -598,7 +631,7 @@
     function argsList(args, flagged = new Set()) {
       const entries = Object.entries(args || {});
       if (!entries.length) return '';
-      return `<dl class="args">${entries.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${flagged.has(k) ? 'flag' : ''}">${esc(typeof v === 'string' ? v : JSON.stringify(v, null, 1))}${flagged.has(k) ? ' · not found in the text' : ''}</dd>`).join('')}</dl>`;
+      return `<dl class="args">${entries.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="${flagged.has(k) ? 'flag' : ''}">${esc(typeof v === 'string' ? v : JSON.stringify(v, null, 1))}${flagged.has(k) ? ' · not matched to the text' : ''}</dd>`).join('')}</dl>`;
     }
 
     // Paths like "calendar_event.start_time" that the engine could not ground.

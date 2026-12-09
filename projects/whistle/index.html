@@ -76,7 +76,12 @@
     .chip input { position: absolute; opacity: 0; pointer-events: none; }
     .chip:has(input:checked) { color: #e8e4d4; border-color: #c4a24e; background: rgba(196, 162, 78, 0.12); }
     .chip:has(input:focus-visible) { outline: 2px solid #c4a24e; outline-offset: 2px; }
-    @media (pointer: coarse) { .chip { min-height: 2.5rem; } }
+    @media (pointer: coarse) {
+      .chip { min-height: 2.5rem; }
+      .btn.sm { min-height: 2.5rem; padding: 0.2rem 0.9rem; font-size: 0.75rem; }
+      details.inner > summary { padding: 0.7rem 0; margin: -0.7rem 0; }
+      .rec { min-height: 2.75rem; }
+    }
     .examples { margin-top: 0.75rem; }
     .examples .chip { font-weight: 400; white-space: normal; text-align: left; border-radius: 6px; padding: 0.3rem 0.6rem; min-height: 0; line-height: 1.35; }
     .examples .chip:hover { color: #e8e4d4; border-color: #9a9686; }
@@ -92,6 +97,9 @@
     .ask .btn { flex: none; padding: 0.6rem 1rem; }
     .actions { display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
     .status { font-size: 0.8rem; color: #9a9686; min-width: 0; overflow-wrap: anywhere; }
+    /* Stays in the page when empty (it is a live region) but takes no room. */
+    p.status { margin-top: 0.75rem; }
+    p.status:empty { margin-top: 0; }
     .status.err { color: #e0705a; }
     .spinner {
       display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.45em;
@@ -115,16 +123,18 @@
     .rec:disabled { opacity: 0.45; cursor: default; }
     .rec .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #0f0f0c; }
     .rec.on { color: #e8e4d4; background: none; border-color: #e0705a; }
+    .rec.on:hover:not(:disabled) { background: rgba(224, 112, 90, 0.12); border-color: #e0705a; }
     .rec.on .dot { border-radius: 2px; background: #e0705a; animation: pulse 1.2s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: 0.35; } }
     @media (prefers-reduced-motion: reduce) { .rec.on .dot { animation: none; } }
     .or { color: #9a9686; font-size: 0.8rem; }
     .meter { flex: 1; min-width: 6rem; height: 4px; background: #2a2a24; border-radius: 2px; overflow: hidden; }
     .meter i { display: block; height: 100%; width: 0; background: #c4a24e; transition: width 0.08s linear; }
-    .time { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: #9a9686; }
+    .time { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: #9a9686; min-width: 2.6rem; }
     .drop { margin-top: 0.9rem; border: 1px dashed #2a2a24; border-radius: 8px; padding: 0.8rem 1rem; text-align: center; color: #9a9686; font-size: 0.8rem; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
     .drop:hover, .drop.drag { border-color: #c4a24e; background: rgba(196, 162, 78, 0.05); }
     .drop:focus-visible { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    .drop.off { opacity: 0.45; cursor: default; pointer-events: none; }
     .opts { display: grid; gap: 0.75rem; margin-top: 0.75rem; }
     .opts .hint { font-size: 0.75rem; color: #9a9686; margin-top: 0.3rem; }
 
@@ -167,7 +177,7 @@
       </div>
       <div class="drop" id="drop" role="button" tabindex="0">
         <input type="file" id="file" accept="audio/*,video/*" hidden>
-        <span id="dropText">or drop an audio file here, or click to browse</span>
+        <span id="dropText">Or drop in an audio file, or tap to browse</span>
       </div>
 
       <details class="inner">
@@ -175,16 +185,16 @@
         <div class="opts">
           <div>
             <div class="chips" id="langs" role="radiogroup" aria-label="Spoken language"></div>
-            <p class="hint">Leave it on Detect unless the guess is wrong.</p>
+            <p class="hint">Leave it on Detect unless the guess is wrong. Set these before you record or pick a file.</p>
           </div>
           <div>
-            <input type="text" id="keywords" aria-label="Words to listen for" placeholder="Words to listen for, separated by commas">
-            <p class="hint">Names and jargon the model might otherwise mishear.</p>
+            <input type="text" id="keywords" aria-label="Words to listen for" placeholder="Words to listen for">
+            <p class="hint">Names and jargon the model might mishear, separated by commas.</p>
           </div>
         </div>
       </details>
 
-      <div class="actions"><span class="status" id="status" role="status"></span></div>
+      <p class="status" id="status" role="status"></p>
       <div class="loader" id="loader" hidden></div>
       <p class="first-note" id="firstNote">The first run downloads the model (about 18&nbsp;MB) and keeps it in this browser for next time.</p>
 
@@ -194,7 +204,7 @@
     <section class="card" id="result" hidden>
       <audio id="player" controls preload="metadata"></audio>
       <div class="words" id="words"></div>
-      <p class="hint" id="wordsHint">Tap a word to play from there. Dotted words are ones the model was less sure of.</p>
+      <p class="hint" id="wordsHint">Tap or click a word to play from there. Dotted words are ones the model was less sure of.</p>
       <div class="actions">
         <button class="btn sm" id="copy">Copy text</button>
         <button class="btn sm" id="srt">Save .srt</button>
@@ -206,7 +216,7 @@
     <section class="card">
       <h2>How it works</h2>
       <p><a href="https://huggingface.co/Cactus-Compute/whistle">Whistle</a> is a small speech model from Cactus Compute. It transcribes English, German, French, Spanish, Italian, Dutch and Polish, works out which one it is hearing, and can say when each word starts and ends.</p>
-      <p>While you record, the page hands the model about a second of sound at a time and shows what it has so far; the grey tail is still a guess. When you stop, the whole recording is transcribed once more in one pass, which is the more accurate result and the one with word times.</p>
+      <p>While you record, the page hands the model about a second of sound at a time and shows what it has so far; the grey tail is still a guess. When you stop, the whole recording is transcribed once more in one pass, which is the more accurate result and the one with word times. A recording stops itself at 5 minutes, and only the first 15 minutes of a file are used.</p>
       <p>The engine is Cactus's WebAssembly runtime (1.4&nbsp;MB, served from this site). The weights (16.9&nbsp;MB) come from Hugging Face on the first run, are checked against a known SHA-256, and are then kept in this browser. Audio is turned into 16&nbsp;kHz mono samples here and handed to the model in a background worker.</p>
       <p class="muted">Engine and weights are Apache-2.0, &copy; Cactus Compute. See also <a href="https://needle.apps.andymolenda.com">needle</a> (tool calling), <a href="https://mirage.apps.andymolenda.com">mirage</a> (vision) and <a href="https://cactus.apps.andymolenda.com">cactus</a> (all three together).</p>
     </section>
@@ -315,10 +325,24 @@
     let last = null;         // { result, seconds }
     let audioUrl = null;
 
+    // While busy, Record and the file box are off.
+    function setBusy(on) {
+      busy = on;
+      $('rec').disabled = on;
+      $('drop').classList.toggle('off', on);
+      $('drop').setAttribute('aria-disabled', on);
+      $('drop').tabIndex = on ? -1 : 0;
+    }
+
     async function ensureModel() {
       if (engine.ready) return;
       setStatus('Loading the model…', '', true);
-      await engine.load(['whistle']);
+      try {
+        await engine.load(['whistle']);
+      } catch (err) {
+        $('loader').hidden = true;
+        throw new Error(`Could not load the model (${err.message}). Check your connection and try again.`);
+      }
       $('loader').hidden = true;
       $('firstNote').hidden = true;
     }
@@ -392,8 +416,14 @@
 
     const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+    let starting = false;    // between the Record click and the microphone opening
     async function startRecording() {
-      if (busy || recording) return;
+      if (busy || recording || starting) return;
+      starting = true;
+      try { await openMic(); } catch (err) { setStatus(`Could not start recording: ${err.message}`, 'err'); } finally { starting = false; }
+    }
+
+    async function openMic() {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
         setStatus('This browser cannot record here. Drop in a file instead.', 'err');
         return;
@@ -407,8 +437,17 @@
       }
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' }));
-      await ctx.audioWorklet.addModule(url);
-      URL.revokeObjectURL(url);
+      try {
+        await ctx.audioWorklet.addModule(url);
+      } catch (err) {
+        // Let go of the microphone, or its indicator stays lit with nothing recording.
+        stream.getTracks().forEach((t) => t.stop());
+        ctx.close();
+        setStatus(`Could not start recording (${err.message}). You can drop in a file instead.`, 'err');
+        return;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
       const source = ctx.createMediaStreamSource(stream);
       const tap = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 0 });
       const down = makeDownsampler(ctx.sampleRate);
@@ -429,6 +468,7 @@
       };
       source.connect(tap);
 
+      $('player').pause();
       $('rec').classList.add('on');
       $('recLabel').textContent = 'Stop';
       $('recTime').hidden = false;
@@ -490,12 +530,17 @@
         if (engine.ready) engine.call('streamStop').catch(() => {});
         return;
       }
+      setBusy(true);
+      setStatus('Finishing…', '', true);
       try {
         await ensureModel();
         await engine.call('streamStop').catch(() => {});
         await transcribe(pcm, wavBlob(pcm), 'recording', rec.lang, rec.kw);
       } catch (err) {
+        $('live').hidden = true;
         setStatus(err.message, 'err');
+      } finally {
+        setBusy(false);
       }
     }
 
@@ -504,9 +549,11 @@
     // ---- files -------------------------------------------------------------
 
     async function openFile(file) {
-      if (!file || busy || recording) return;
+      if (!file || busy || recording || starting) return;
+      $('player').pause();
       $('result').hidden = true;
       $('live').hidden = true;
+      setBusy(true);
       try {
         setStatus('Decoding the audio…', '', true);
         const [{ pcm, cut }] = await Promise.all([decodeFile(file), ensureModel()]);
@@ -514,6 +561,8 @@
         await transcribe(pcm, file, file.name, language(), keywords(), cut);
       } catch (err) {
         setStatus(err.message, 'err');
+      } finally {
+        setBusy(false);
       }
     }
 
@@ -530,8 +579,6 @@
     // ---- the transcript ----------------------------------------------------
 
     async function transcribe(pcm, blob, name, lang, kw, cut = false) {
-      busy = true;
-      $('rec').disabled = true;
       const seconds = pcm.length / RATE;
       const started = performance.now();
       const tick = setInterval(() => setStatus(`Transcribing ${mmss(seconds)} of audio… ${((performance.now() - started) / 1000).toFixed(0)} s`, '', true), 500);
@@ -542,13 +589,12 @@
         setStatus('');
       } finally {
         clearInterval(tick);
-        busy = false;
-        $('rec').disabled = false;
       }
     }
 
     function show(result, blob, name, seconds, ms, cut) {
       last = { result, name };
+      nowEl = null;
       $('live').hidden = true;
       $('result').hidden = false;
       if (audioUrl) URL.revokeObjectURL(audioUrl);
