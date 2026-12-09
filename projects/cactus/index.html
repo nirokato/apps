@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>cactus — apps.andymolenda.com</title>
+  <meta name="description" content="Three small models in one browser tab: one looks at your photo, one listens to you, one decides what to do. Say 'blur the people' and it happens. Nothing leaves your device.">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { color-scheme: dark; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0f0f0c;
+      color: #e8e4d4;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      line-height: 1.5;
+    }
+    .container { max-width: 600px; width: 100%; padding: 2rem; }
+    @media (max-width: 600px) { .container { padding: 1.5rem 1rem; } }
+    h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    .subtitle { color: #9a9686; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    a { color: #c4a24e; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .muted { color: #9a9686; }
+
+    .card {
+      background: #1a1a16;
+      border: 1px solid #2a2a24;
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+      font-size: 0.875rem;
+    }
+    @media (max-width: 600px) { .card { padding: 1rem; } }
+    .card h2, details > summary {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #c4a24e;
+    }
+    .card h2 { margin-bottom: 0.5rem; }
+    .card p + p { margin-top: 0.6rem; }
+    details > summary { cursor: pointer; }
+    details.inner { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #2a2a24; }
+    details.inner > summary { color: #9a9686; }
+
+    button, textarea, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    .btn {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #9a9686;
+      background: none;
+      border: 1px solid #2a2a24;
+      border-radius: 6px;
+      padding: 0.4rem 0.9rem;
+    }
+    .btn:hover:not(:disabled) { color: #e8e4d4; }
+    .btn.primary { color: #0f0f0c; background: #c4a24e; border-color: #c4a24e; }
+    .btn.primary:hover:not(:disabled) { color: #0f0f0c; background: #d4b25e; border-color: #d4b25e; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .btn.sm { font-size: 0.7rem; padding: 0.2rem 0.6rem; }
+
+    .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .chip {
+      position: relative; display: inline-flex; align-items: center; min-height: 2rem; padding: 0 0.8rem;
+      border: 1px solid #2a2a24; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #9a9686;
+      background: none; cursor: pointer; white-space: nowrap; user-select: none; -webkit-user-select: none;
+    }
+    .chip input { position: absolute; opacity: 0; pointer-events: none; }
+    .chip:has(input:checked) { color: #e8e4d4; border-color: #c4a24e; background: rgba(196, 162, 78, 0.12); }
+    .chip:has(input:focus-visible) { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    @media (pointer: coarse) { .chip { min-height: 2.5rem; } }
+    .examples { margin-top: 0.75rem; }
+    .examples .chip { font-weight: 400; white-space: normal; text-align: left; border-radius: 6px; padding: 0.3rem 0.6rem; min-height: 0; line-height: 1.35; }
+    .examples .chip:hover { color: #e8e4d4; border-color: #9a9686; }
+    .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9a9686; margin: 1rem 0 0.4rem; }
+
+    textarea, input[type="text"] {
+      width: 100%; color: #e8e4d4; background: #0f0f0c; border: 1px solid #2a2a24; border-radius: 6px;
+      padding: 0.55rem 0.7rem; font-size: 0.9rem; resize: vertical;
+    }
+    textarea.code { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; line-height: 1.5; color: #9a9686; min-height: 12rem; white-space: pre; margin-top: 0.75rem; }
+    .ask { display: flex; gap: 0.5rem; margin-top: 0.75rem; align-items: flex-start; }
+    .ask textarea { min-height: 2.6rem; }
+    .ask .btn { flex: none; padding: 0.6rem 1rem; }
+    .actions { display: flex; align-items: center; gap: 0.5rem 0.75rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .status { font-size: 0.8rem; color: #9a9686; min-width: 0; overflow-wrap: anywhere; }
+    .status.err { color: #e0705a; }
+    .spinner {
+      display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.45em;
+      border: 2px solid #2a2a24; border-top-color: #c4a24e; border-radius: 50%;
+      animation: spin 0.8s linear infinite; vertical-align: -0.05em;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+    .loader { margin-top: 1rem; display: grid; gap: 0.6rem; }
+    .load-top { display: flex; justify-content: space-between; gap: 1rem; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #9a9686; margin-bottom: 0.25rem; }
+    .bar { height: 4px; background: #2a2a24; border-radius: 2px; overflow: hidden; }
+    .bar i { display: block; height: 100%; width: 0; background: #c4a24e; transition: width 0.15s linear; }
+    .first-note { margin-top: 0.75rem; font-size: 0.75rem; color: #9a9686; }
+    /* Wider than the usual 600px: the photo needs the room. */
+    .container { max-width: 900px; }
+    .subtitle { max-width: 44rem; }
+
+    .drop {
+      border: 1px dashed #2a2a24; border-radius: 8px; padding: 2rem 1rem; text-align: center; cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .drop:hover, .drop.drag { border-color: #c4a24e; background: rgba(196, 162, 78, 0.05); }
+    .drop:focus-visible { outline: 2px solid #c4a24e; outline-offset: 2px; }
+    .drop.has-image { padding: 0.7rem 1rem; }
+    .drop .big { font-weight: 600; overflow-wrap: anywhere; }
+    .drop .small { color: #9a9686; font-size: 0.8rem; margin-top: 0.15rem; }
+
+    /* The three models, lit up as each one works. */
+    .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-bottom: 1rem; }
+    .model { border: 1px solid #2a2a24; border-radius: 6px; padding: 0.5rem 0.7rem; min-width: 0; transition: border-color 0.2s, background 0.2s; }
+    .model .k { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9a9686; }
+    .model .n { font-weight: 600; }
+    .model .n small { font-weight: 400; color: #9a9686; font-size: 0.7rem; margin-left: 0.3rem; }
+    .model.on { border-color: #c4a24e; background: rgba(196, 162, 78, 0.12); }
+    .model.on .k { color: #c4a24e; }
+    @media (max-width: 600px) { .model .n small { display: block; margin-left: 0; } }
+
+    .stage { position: relative; background: #0f0f0c; border: 1px solid #2a2a24; border-radius: 6px; overflow: hidden; display: flex; justify-content: center; }
+    .stage canvas { display: block; max-width: 100%; max-height: 60vh; width: auto; height: auto; }
+    .stage.busy canvas { filter: brightness(0.6); transition: filter 0.2s; }
+    .stage.busy::after {
+      content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 35%;
+      background: linear-gradient(90deg, transparent, rgba(196, 162, 78, 0.28), transparent);
+      animation: sweep 1.3s ease-in-out infinite;
+    }
+    @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+    @media (prefers-reduced-motion: reduce) { .stage.busy::after { animation: none; display: none; } }
+    .answer { margin-top: 0.9rem; font-size: 1.05rem; min-height: 1.6rem; overflow-wrap: anywhere; }
+    .answer.muted { font-size: 0.875rem; }
+
+    .ask { align-items: stretch; }
+    .ask input { resize: none; }
+    .mic {
+      flex: none; display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600;
+      color: #0f0f0c; background: #c4a24e; border: 1px solid #c4a24e; border-radius: 6px; padding: 0 1rem; min-height: 2.6rem;
+    }
+    .mic:hover:not(:disabled) { background: #d4b25e; border-color: #d4b25e; }
+    .mic:disabled { opacity: 0.45; cursor: default; }
+    .mic .dot { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #0f0f0c; }
+    .mic.on { color: #e8e4d4; background: none; border-color: #e0705a; }
+    .mic.on .dot { border-radius: 2px; background: #e0705a; animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) { .mic.on .dot { animation: none; } }
+    @media (max-width: 600px) { .ask { flex-wrap: wrap; } .ask input { flex: 1 1 100%; order: -1; } .mic, .ask .btn { flex: 1; justify-content: center; } }
+
+    /* What each model did, command by command. */
+    .trace { list-style: none; }
+    .trace > li + li { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid #2a2a24; }
+    .step { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; align-items: baseline; padding: 0.15rem 0; }
+    .step .who { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; color: #c4a24e; }
+    .step .what { overflow-wrap: anywhere; }
+    .step .what .fn { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: #c4a24e; }
+    .step .what .held { color: #9a9686; }
+    .step .ms { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #9a9686; white-space: nowrap; }
+    .step .btn { margin-left: 0.5rem; }
+    .step.you .who { color: #9a9686; }
+    @media (max-width: 600px) { .step { grid-template-columns: 4.2rem minmax(0, 1fr) auto; } }
+
+    .back { margin-top: 2rem; text-align: center; font-size: 0.8rem; }
+    .back a { color: #9a9686; text-decoration: none; }
+    .back a:hover { color: #c4a24e; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>cactus</h1>
+    <p class="subtitle">Three small models in one browser tab. One looks at your photo, one listens to you, and one decides what to do about it. Give it a photo, then say "blur the people" or "how many cars are there?". Nothing leaves your device.</p>
+
+    <section class="card">
+      <div class="trio" aria-hidden="true">
+        <div class="model" id="mSee"><div class="k">Sees</div><div class="n">Mirage<small>21.6 MB</small></div></div>
+        <div class="model" id="mHear"><div class="k">Hears</div><div class="n">Whistle<small>16.9 MB</small></div></div>
+        <div class="model" id="mAct"><div class="k">Decides</div><div class="n">Needle<small>35.3 MB</small></div></div>
+      </div>
+
+      <div class="drop" id="drop" role="button" tabindex="0">
+        <input type="file" id="file" accept="image/*" hidden>
+        <div class="big" id="dropTitle">Drop a photo here, or click to browse</div>
+        <div class="small" id="dropHint">You can also paste one from the clipboard. On a phone this opens the camera.</div>
+      </div>
+
+      <div class="actions"><span class="status" id="status" role="status"></span></div>
+      <div class="loader" id="loader" hidden></div>
+      <p class="first-note" id="firstNote">The first photo downloads all three models (about 75&nbsp;MB) and keeps them in this browser for next time.</p>
+    </section>
+
+    <section class="card" id="viewer" hidden>
+      <div class="stage" id="stage"><canvas id="canvas" aria-label="Your photo, with the edits you asked for"></canvas></div>
+      <p class="answer muted" id="answer" aria-live="polite"></p>
+
+      <div class="ask">
+        <button class="mic" id="mic" disabled><span class="dot"></span><span id="micLabel">Speak</span></button>
+        <input type="text" id="query" aria-label="Or type a request" placeholder="or type: blur the people" disabled>
+        <button class="btn primary" id="go" disabled>Go</button>
+      </div>
+      <div class="chips examples" id="examples" aria-label="Things to try"></div>
+    </section>
+
+    <section class="card" id="traceCard" hidden>
+      <h2>Who did what</h2>
+      <ul class="trace" id="trace"></ul>
+    </section>
+
+    <section class="card">
+      <h2>How it works</h2>
+      <p>This page runs three models from Cactus Compute in a single WebAssembly engine. <a href="https://huggingface.co/Cactus-Compute/mirage">Mirage</a> looks at the photo once and lists what it finds: objects with outlines, readable text and the scene. <a href="https://huggingface.co/Cactus-Compute/whistle">Whistle</a> turns what you say into words; the names of the things Mirage found are passed to it as hints, so it is more likely to hear "street lamp" right. <a href="https://huggingface.co/Cactus-Compute/needle3">Needle</a> reads those words and picks one of seven tools (outline, count, blur, crop, read the text, describe, undo) and the thing to use it on.</p>
+      <p>The page then does the rest with plain code: it matches the thing you named against Mirage's list and draws on the photo. None of the models writes sentences; the answers above the box are put together by the page from what they return. When Needle is unsure, the engine holds its call back and you can run it anyway.</p>
+      <p>The engine (1.4&nbsp;MB) is served from this site. The weights come from Hugging Face on the first run, are checked against known SHA-256 sums, and are then kept in this browser. The photo is scaled to 1024&nbsp;px on its long edge; the photo and your voice stay in a background worker on this device.</p>
+      <p class="muted">Engine and weights are Apache-2.0, &copy; Cactus Compute. Each model has its own page: <a href="https://mirage.apps.andymolenda.com">mirage</a>, <a href="https://whistle.apps.andymolenda.com">whistle</a>, <a href="https://needle.apps.andymolenda.com">needle</a>.</p>
+    </section>
+
+    <p class="back"><a href="https://apps.andymolenda.com">&larr; apps.andymolenda.com</a></p>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    // ---- engine client -----------------------------------------------------
+
+    const PARTS = { engine: 'cactus.wasm · engine', mirage: 'mirage.cact · sees', whistle: 'whistle.cact · hears', needle3: 'needle3.cact · decides' };
+    const engine = (() => {
+      let worker = null, seq = 0, loading = null, ready = false;
+      const pending = new Map();
+      function start() {
+        worker = new Worker('worker.js');
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'progress') showProgress(data);
+          else if (data.type === 'ready') { ready = true; loading?.resolve(); }
+          else if (data.type === 'result') { pending.get(data.id)?.resolve(data); pending.delete(data.id); }
+          else if (data.type === 'error') {
+            const err = new Error(data.message);
+            if (data.id == null) { loading?.reject(err); loading = null; }
+            else { pending.get(data.id)?.reject(err); pending.delete(data.id); }
+          }
+        };
+        worker.onerror = (e) => {
+          const err = new Error(e.message || 'the engine worker failed to start');
+          loading?.reject(err); loading = null;
+          for (const p of pending.values()) p.reject(err);
+          pending.clear();
+        };
+      }
+      return {
+        get ready() { return ready; },
+        load(models) {
+          if (ready) return Promise.resolve();
+          if (!loading) {
+            if (!worker) start();
+            let resolve, reject;
+            const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+            loading = { promise, resolve, reject };
+            worker.postMessage({ type: 'load', models });
+          }
+          return loading.promise;
+        },
+        call(op, args = {}) {
+          return new Promise((resolve, reject) => {
+            const id = ++seq;
+            pending.set(id, { resolve, reject });
+            worker.postMessage({ type: 'call', id, op, ...args });
+          });
+        },
+      };
+    })();
+
+    function showProgress({ part, received, total, cached }) {
+      const loader = $('loader');
+      loader.hidden = false;
+      let row = loader.querySelector(`[data-part="${part}"]`);
+      if (!row) {
+        row = document.createElement('div');
+        row.dataset.part = part;
+        row.innerHTML = `<div class="load-top"><span>${esc(PARTS[part] || part)}</span><span class="pct">&mdash;</span></div><div class="bar"><i></i></div>`;
+        loader.append(row);
+      }
+      const frac = total ? Math.min(1, received / total) : 0;
+      row.querySelector('i').style.width = `${(frac * 100).toFixed(1)}%`;
+      row.querySelector('.pct').textContent = cached ? 'from this browser' : total ? `${(received / 1e6).toFixed(1)} / ${(total / 1e6).toFixed(1)} MB` : `${(received / 1e6).toFixed(1)} MB`;
+    }
+
+    function setStatus(text, kind = '', busy = false) {
+      const el = $('status');
+      el.className = 'status' + (kind ? ' ' + kind : '');
+      el.innerHTML = (busy ? '<span class="spinner"></span>' : '') + esc(text);
+    }
+
+    // ---- the tools Needle chooses from ------------------------------------
+
+    // The object is free text on purpose. With an enum of the photo's objects
+    // the engine holds back every call whose word is not literally in the
+    // request ("people" for person), so the page does that matching instead.
+    const thing = (description) => ({ type: 'object', properties: { object: { type: 'string', description } }, required: ['object'] });
+    const nothing = { type: 'object', properties: {} };
+    const TOOLS = [
+      { name: 'highlight', description: 'Outline, show, find or point out one kind of object in the photo.', parameters: thing('The kind of object to outline.') },
+      { name: 'count', description: 'Count how many of one kind of object the photo has. Use for any how-many question.', parameters: thing('The kind of object to count.') },
+      { name: 'blur', description: 'Blur, hide, censor or pixelate one kind of object in the photo.', parameters: thing('The kind of object to blur.') },
+      { name: 'crop', description: 'Crop or zoom the photo in on one kind of object.', parameters: thing('The kind of object to crop to.') },
+      { name: 'read_text', description: 'Read the words, signs and labels written in the photo.', parameters: nothing },
+      { name: 'describe_photo', description: 'Say what the photo shows. Use when asked what is in the picture or what this is.', parameters: nothing },
+      { name: 'reset_photo', description: 'Undo every edit and restore the original photo.', parameters: nothing },
+    ];
+
+    // ---- state -------------------------------------------------------------
+
+    const MAX_EDGE = 1024;     // what Mirage gets, and what the canvas draws
+    const MIN_SCORE = 0.25;    // objects Mirage was less sure of are ignored
+    const RATE = 16000;
+    const MAX_SPEAK_S = 12;
+    const PALETTE = ['#c4a24e', '#5fb3d9', '#e0705a', '#8fc46a', '#b58ad6', '#e39a3c', '#4fc4a6', '#e37fa8', '#d6d06a', '#7d94e0'];
+
+    const canvas = $('canvas');
+    const base = document.createElement('canvas');   // the untouched photo
+    let scene = null;        // Mirage's answer, objects filtered and indexed
+    let view = null;         // { highlight:Set, blur:Set, texts:boolean, crop:[x1,y1,x2,y2]|null }
+    let busy = false;
+    let needleReady = null;  // resolves once the tools are loaded into Needle
+    let photoSeq = 0;
+    let recording = null;
+
+    const freshView = () => ({ highlight: new Set(), blur: new Set(), texts: false, crop: null });
+
+    function light(id, on) { $(id).classList.toggle('on', on); }
+    function setBusy(on) {
+      busy = on;
+      const ok = !on && !!scene;
+      $('query').disabled = !ok;
+      $('go').disabled = !ok;
+      $('mic').disabled = !(ok || recording);
+      for (const chip of $('examples').children) chip.disabled = !ok;
+    }
+
+    // ---- words -------------------------------------------------------------
+
+    const IRREGULAR = { people: 'person', persons: 'person', men: 'man', women: 'woman', children: 'child', feet: 'foot', teeth: 'tooth', mice: 'mouse', geese: 'goose', leaves: 'leaf', shelves: 'shelf', knives: 'knife', wolves: 'wolf' };
+    function singular(word) {
+      if (IRREGULAR[word]) return IRREGULAR[word];
+      if (word.length > 4 && word.endsWith('ies')) return word.slice(0, -3) + 'y';
+      if (word.length > 4 && /(ches|shes|sses|xes|zes)$/.test(word)) return word.slice(0, -2);
+      if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+      return word;
+    }
+    // Other words people use for the things Mirage tends to name.
+    const ALSO = {
+      person: ['human', 'everyone', 'everybody', 'anyone', 'pedestrian', 'guy', 'somebody', 'someone', 'man', 'woman', 'child', 'kid', 'boy', 'girl'],
+      car: ['automobile', 'vehicle', 'auto'],
+      dog: ['puppy', 'pup', 'doggy'],
+      cat: ['kitten', 'kitty'],
+      bicycle: ['bike', 'cycle'],
+      motorcycle: ['motorbike'],
+      television: ['tv', 'telly'],
+      'cell phone': ['phone', 'smartphone', 'mobile'],
+      couch: ['sofa'],
+      sign: ['signage'],
+    };
+    const tokens = (text) => String(text).toLowerCase().replace(/[^a-z0-9' -]/g, ' ').split(/[\s-]+/)
+      .filter((w) => w && !['the', 'a', 'an', 'all', 'every', 'each', 'any', 'of', 'that', 'this', 'those', 'these', 'my', 'his', 'her', 'their', 'its'].includes(w))
+      .map((w) => singular(w.replace(/'s$/, '')));
+    const plural = (name) => {
+      const parts = name.split(' '), last = parts.pop();
+      const many = Object.keys(IRREGULAR).find((k) => IRREGULAR[k] === last && k !== 'persons')
+        || (/(s|x|z|ch|sh)$/.test(last) ? last + 'es' : /[^aeiou]y$/.test(last) ? last.slice(0, -1) + 'ies' : last + 's');
+      return [...parts, many].join(' ');
+    };
+
+    // Which of Mirage's objects does "the lamps" or "everyone" mean?
+    function findObjects(arg) {
+      const want = tokens(arg);
+      if (!want.length) return [];
+      const phrase = want.join(' ');
+      const kinds = new Set([phrase, want[want.length - 1]]);
+      for (const [kind, others] of Object.entries(ALSO)) {
+        if (others.some((o) => want.includes(o))) kinds.add(kind);
+        if (want.includes(kind)) for (const o of others) kinds.add(o);
+      }
+      const score = (obj) => {
+        const name = tokens(obj.name);
+        const full = name.join(' ');
+        if (kinds.has(full)) return 3;                                   // "street lamp"
+        if (kinds.has(name[name.length - 1])) return 2;                  // "lamp" for street lamp, "car" for vintage car
+        if (want.every((w) => name.includes(w))) return 1;               // "vintage" for vintage car
+        return 0;
+      };
+      const scored = scene.objects.map((obj) => [obj, score(obj)]).filter(([, s]) => s > 0);
+      const best = Math.max(0, ...scored.map(([, s]) => s));
+      return scored.filter(([, s]) => s === best).map(([obj]) => obj);
+    }
+
+    function tally(objects) {
+      const counts = new Map();
+      for (const o of objects) counts.set(o.name, (counts.get(o.name) || 0) + 1);
+      return [...counts].sort((a, b) => b[1] - a[1]);
+    }
+    const nOf = (n, name) => `${n} ${n === 1 ? name : plural(name)}`;
+    const listing = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+    const inventory = () => listing(tally(scene.objects).slice(0, 8).map(([name, n]) => nOf(n, name)));
+
+    // ---- drawing -----------------------------------------------------------
+
+    function pathOf(item, w, h) {
+      const path = new Path2D();
+      const sx = w / 1000, sy = h / 1000;
+      if (Array.isArray(item.mask) && item.mask.length >= 6) {
+        for (let k = 0; k + 1 < item.mask.length; k += 2) {
+          if (k === 0) path.moveTo(item.mask[k] * sx, item.mask[k + 1] * sy);
+          else path.lineTo(item.mask[k] * sx, item.mask[k + 1] * sy);
+        }
+        path.closePath();
+      } else {
+        const [x1, y1, x2, y2] = item.bbox;
+        path.rect(x1 * sx, y1 * sy, (x2 - x1) * sx, (y2 - y1) * sy);
+      }
+      return path;
+    }
+    const tint = (hex, alpha) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${alpha})`; };
+
+    function label(ctx, text, x, y, color, unit) {
+      ctx.font = `600 ${Math.round(13 * unit)}px Inter, sans-serif`;
+      const pad = 5 * unit, hgt = 20 * unit, wid = ctx.measureText(text).width + pad * 2;
+      const lx = Math.max(0, Math.min(x, ctx.canvas.width - wid)), ly = y - hgt < 0 ? y : y - hgt;
+      ctx.fillStyle = color;
+      ctx.fillRect(lx, ly, wid, hgt);
+      ctx.fillStyle = '#0f0f0c';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, lx + pad, ly + hgt / 2 + 1);
+    }
+
+    function render() {
+      const w = base.width, h = base.height;
+      const work = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const ctx = work.getContext('2d');
+      ctx.drawImage(base, 0, 0);
+      const unit = Math.max(1, Math.max(w, h) / 900);
+      if (scene && view) {
+        if (view.blur.size) {
+          // Pixelate: the whole photo shrunk to coarse blocks, shown only inside each blurred outline.
+          const block = Math.max(10, Math.round(Math.max(w, h) / 40));
+          const tiny = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w / block)), height: Math.max(1, Math.round(h / block)) });
+          tiny.getContext('2d').drawImage(base, 0, 0, tiny.width, tiny.height);
+          ctx.imageSmoothingEnabled = false;
+          for (const i of view.blur) {
+            ctx.save();
+            ctx.clip(pathOf(scene.objects[i], w, h));
+            ctx.drawImage(tiny, 0, 0, w, h);
+            ctx.restore();
+          }
+          ctx.imageSmoothingEnabled = true;
+        }
+        for (const i of view.highlight) {
+          const obj = scene.objects[i], color = PALETTE[i % PALETTE.length], path = pathOf(obj, w, h);
+          ctx.fillStyle = tint(color, 0.2);
+          ctx.fill(path);
+          ctx.lineWidth = 2.5 * unit;
+          ctx.strokeStyle = color;
+          ctx.stroke(path);
+        }
+        for (const i of view.highlight) {
+          const obj = scene.objects[i];
+          label(ctx, obj.name, obj.bbox[0] * w / 1000, obj.bbox[1] * h / 1000, PALETTE[i % PALETTE.length], unit);
+        }
+        if (view.texts) {
+          ctx.setLineDash([6 * unit, 4 * unit]);
+          ctx.lineWidth = 2 * unit;
+          ctx.strokeStyle = '#e8e4d4';
+          for (const t of scene.text) {
+            const [x1, y1, x2, y2] = t.bbox;
+            ctx.strokeRect(x1 * w / 1000, y1 * h / 1000, (x2 - x1) * w / 1000, (y2 - y1) * h / 1000);
+          }
+          ctx.setLineDash([]);
+          for (const t of scene.text) label(ctx, t.string, t.bbox[0] * w / 1000, t.bbox[1] * h / 1000, '#e8e4d4', unit);
+        }
+      }
+      let [x1, y1, x2, y2] = [0, 0, w, h];
+      if (view?.crop) {
+        const [a, b, c, d] = view.crop;
+        const padX = (c - a) * 0.08, padY = (d - b) * 0.08;
+        x1 = Math.max(0, Math.round((a - padX) * w / 1000)); y1 = Math.max(0, Math.round((b - padY) * h / 1000));
+        x2 = Math.min(w, Math.round((c + padX) * w / 1000)); y2 = Math.min(h, Math.round((d + padY) * h / 1000));
+      }
+      canvas.width = Math.max(1, x2 - x1);
+      canvas.height = Math.max(1, y2 - y1);
+      canvas.getContext('2d').drawImage(work, x1, y1, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+    }
+
+    // ---- the tools, as plain code ------------------------------------------
+
+    // Each returns the sentence to show. `args.object` is whatever Needle pulled
+    // out of the request.
+    function missing(arg) {
+      return scene.objects.length
+        ? `I don't see any ${arg || 'of those'} in this photo. Mirage found ${inventory()}.`
+        : 'Mirage did not find any objects in this photo.';
+    }
+    const ACTIONS = {
+      highlight({ object }) {
+        const found = findObjects(object);
+        if (!found.length) return missing(object);
+        view.highlight = new Set(found.map((o) => o.index));
+        return `Outlined ${listing(tally(found).map(([name, n]) => nOf(n, name)))}.`;
+      },
+      count({ object }) {
+        const found = findObjects(object);
+        if (!found.length) return missing(object);
+        view.highlight = new Set(found.map((o) => o.index));
+        return `I count ${listing(tally(found).map(([name, n]) => nOf(n, name)))}.`;
+      },
+      blur({ object }) {
+        const found = findObjects(object);
+        if (!found.length) return missing(object);
+        for (const o of found) { view.blur.add(o.index); view.highlight.delete(o.index); }
+        return `Blurred ${listing(tally(found).map(([name, n]) => nOf(n, name)))}.`;
+      },
+      crop({ object }) {
+        const found = findObjects(object);
+        if (!found.length) return missing(object);
+        const top = found.reduce((a, b) => (b.score > a.score ? b : a));
+        view.crop = top.bbox;
+        return `Cropped to the ${top.name}${found.length > 1 ? ` Mirage was most sure of (there are ${found.length})` : ''}.`;
+      },
+      read_text() {
+        if (!scene.text.length) return "Mirage could not read any text in this photo.";
+        view.texts = true;
+        return `It says: ${scene.text.map((t) => `"${t.string}"`).join(', ')}.`;
+      },
+      describe_photo() {
+        const s = scene.raw.scene || {};
+        const where = [s.setting, s.location !== s.setting && s.location, s.lighting && `${s.lighting} light`, s.weather, s.time_of_day !== 'day' && s.time_of_day].filter(Boolean);
+        const lead = where.length ? `${where[0][0].toUpperCase()}${where.join(', ').slice(1)}. ` : '';
+        return scene.objects.length ? `${lead}Mirage found ${inventory()}.` : `${lead}Mirage did not pick out any objects.`;
+      },
+      reset_photo() {
+        view = freshView();
+        return 'Back to the original photo.';
+      },
+    };
+
+    function act(call) {
+      const fn = ACTIONS[call.name];
+      if (!fn) return `Needle asked for a tool this page does not have: ${call.name}.`;
+      const said = fn(call.arguments || {});
+      render();
+      return said;
+    }
+
+    // ---- the trace ---------------------------------------------------------
+
+    function newBlock() {
+      $('traceCard').hidden = false;
+      const li = document.createElement('li');
+      $('trace').prepend(li);
+      return li;
+    }
+    function step(block, who, html, cls = '') {
+      const el = document.createElement('div');
+      el.className = 'step' + (cls ? ' ' + cls : '');
+      el.innerHTML = `<span class="who">${esc(who)}</span><span class="what">${html}</span><span class="ms"></span>`;
+      block.append(el);
+      return {
+        el,
+        set(newHtml, ms) {
+          el.querySelector('.what').innerHTML = newHtml;
+          if (ms != null) el.querySelector('.ms').textContent = `${(ms / 1000).toFixed(2)} s`;
+        },
+      };
+    }
+    const working = '<span class="spinner"></span>';
+    const callText = (call) => `<span class="fn">${esc(call.name)}(${Object.entries(call.arguments || {}).map(([k, v]) => `${esc(k)}: ${esc(JSON.stringify(v))}`).join(', ')})</span>`;
+    function say(text) {
+      const el = $('answer');
+      el.className = 'answer';
+      el.textContent = text;
+    }
+
+    // ---- a photo comes in --------------------------------------------------
+
+    async function openPhoto(file) {
+      if (!file || !file.type.startsWith('image/') || busy || recording) return;
+      let bitmap;
+      try {
+        bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      } catch {
+        setStatus('This browser cannot open that image.', 'err');
+        return;
+      }
+      const seq = ++photoSeq;
+      const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+      base.width = Math.max(1, Math.round(bitmap.width * scale));
+      base.height = Math.max(1, Math.round(bitmap.height * scale));
+      const bctx = base.getContext('2d', { willReadFrequently: true });
+      // Flatten transparency onto white; the model takes RGB only.
+      bctx.fillStyle = '#fff';
+      bctx.fillRect(0, 0, base.width, base.height);
+      bctx.drawImage(bitmap, 0, 0, base.width, base.height);
+      bitmap.close();
+
+      scene = null;
+      view = freshView();
+      render();
+      $('viewer').hidden = false;
+      $('drop').classList.add('has-image');
+      $('dropTitle').textContent = file.name || 'Pasted photo';
+      $('dropHint').textContent = 'Drop, paste or click to use another photo.';
+      $('examples').innerHTML = '';
+      $('answer').className = 'answer muted';
+      $('answer').textContent = '';
+      setBusy(true);
+      $('stage').classList.add('busy');
+      const block = newBlock();
+      const see = step(block, 'Mirage', `${working}Looking at the photo…`);
+      try {
+        if (!engine.ready) {
+          setStatus('Loading the three models…', '', true);
+          await engine.load(['mirage', 'whistle', 'needle3']);
+          $('loader').hidden = true;
+          $('firstNote').hidden = true;
+        }
+        // Needle reads its tool list once; that can go on behind Mirage's look.
+        if (!needleReady) needleReady = engine.call('init', { system: '', tools: TOOLS });
+        needleReady.catch(() => {});
+        setStatus('');
+        light('mSee', true);
+        const rgba = bctx.getImageData(0, 0, base.width, base.height).data;
+        const rgb = new Uint8Array(base.width * base.height * 3);
+        for (let i = 0, j = 0; i < rgba.length; i += 4) { rgb[j++] = rgba[i]; rgb[j++] = rgba[i + 1]; rgb[j++] = rgba[i + 2]; }
+        const { value, ms } = await engine.call('describe', { rgb, width: base.width, height: base.height });
+        if (seq !== photoSeq) return;
+        const objects = (value.objects || [])
+          .filter((o) => o && typeof o.name === 'string' && Array.isArray(o.bbox) && o.bbox.length === 4 && !(o.score < MIN_SCORE))
+          .map((o, index) => ({ ...o, index }));
+        const text = (value.text || []).filter((t) => t && typeof t.string === 'string' && t.string.trim() && Array.isArray(t.bbox) && t.bbox.length === 4);
+        scene = { raw: value, objects, text };
+        const summary = objects.length ? `Found ${inventory()}${text.length ? `, and ${nOf(text.length, 'piece')} of text` : ''}.` : 'Found no objects it was sure of.';
+        see.set(esc(summary), ms);
+        $('answer').className = 'answer muted';
+        $('answer').textContent = 'Now ask for something: tap Speak, type, or pick one below.';
+        suggest();
+      } catch (err) {
+        see.set(esc(err.message));
+        setStatus(err.message, 'err');
+      } finally {
+        light('mSee', false);
+        $('stage').classList.remove('busy');
+        setBusy(false);
+      }
+    }
+
+    // Example requests built from what is actually in the photo.
+    function suggest() {
+      const kinds = tally(scene.objects);
+      const out = [];
+      if (kinds[0]) {
+        const [a, n] = kinds[0];
+        out.push(`How many ${plural(a)} are there?`, `Blur the ${n > 1 ? plural(a) : a}`);
+      }
+      if (kinds[1]) out.push(`Highlight the ${kinds[1][1] > 1 ? plural(kinds[1][0]) : kinds[1][0]}`);
+      const zoom = kinds[2] || kinds[1] || kinds[0];
+      if (zoom) out.push(`Zoom in on the ${zoom[0]}`);
+      if (scene.text.length) out.push('What does the text say?');
+      out.push('Describe the photo', 'Undo that');
+      $('examples').innerHTML = out.map((q) => `<button class="chip" type="button">${esc(q)}</button>`).join('');
+    }
+
+    const drop = $('drop');
+    drop.addEventListener('click', () => $('file').click());
+    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+    $('file').addEventListener('change', (e) => { openPhoto(e.target.files[0]); e.target.value = ''; });
+    for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('drag'); });
+    for (const type of ['dragleave', 'drop']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove('drag'); });
+    drop.addEventListener('drop', (e) => openPhoto(e.dataTransfer.files[0]));
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => e.preventDefault());
+    window.addEventListener('paste', (e) => {
+      const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+      if (item) openPhoto(item.getAsFile());
+    });
+
+    // ---- a request comes in ------------------------------------------------
+
+    async function command({ text, pcm }) {
+      if (busy || !scene) return;
+      setBusy(true);
+      const block = newBlock();
+      try {
+        if (pcm) {
+          light('mHear', true);
+          const hear = step(block, 'Whistle', `${working}Listening back…`);
+          const names = [...new Set(scene.objects.map((o) => o.name))];
+          const { value, ms } = await engine.call('transcribe', { pcm, keywords: names.length ? names : null });
+          light('mHear', false);
+          text = (value.text || '').trim();
+          if (!text) {
+            hear.set('<span class="muted">Heard no words.</span>', ms);
+            say("I didn't catch that. Try again a little closer to the microphone.");
+            return;
+          }
+          hear.set(`heard “${esc(text)}”`, ms);
+        } else {
+          step(block, 'You', `typed “${esc(text)}”`, 'you');
+        }
+        light('mAct', true);
+        const decide = step(block, 'Needle', `${working}Choosing a tool…`);
+        await needleReady;
+        const { value: res, ms } = await engine.call('complete', { text, fresh: true });
+        light('mAct', false);
+        const calls = res.function_calls || [], held = res.suppressed_calls || [];
+        const conf = typeof res.confidence === 'number' ? ` <span class="muted">confidence ${res.confidence.toFixed(2)}</span>` : '';
+        if (calls.length) {
+          decide.set(calls.map(callText).join(' ') + conf, ms);
+          const said = calls.map(act);
+          step(block, 'This page', esc(said.join(' ')), 'you');
+          say(said.join(' '));
+        } else if (held.length) {
+          decide.set(`<span class="held">drafted ${held.map(callText).join(' ')} but was not sure</span>${conf}`, ms);
+          const btn = document.createElement('button');
+          btn.className = 'btn sm';
+          btn.textContent = 'Do it anyway';
+          btn.addEventListener('click', () => {
+            if (busy) return;
+            btn.remove();
+            const said = held.map(act);
+            step(block, 'This page', esc(said.join(' ')), 'you');
+            say(said.join(' '));
+          });
+          decide.el.querySelector('.what').append(btn);
+          say('Needle was not sure what you meant, so nothing was done. You can run its guess from the list below, or say it another way.');
+        } else {
+          decide.set('<span class="held">found no tool that fits</span>' + conf, ms);
+          say('None of the seven tools fits that. Try outlining, counting, blurring or cropping something in the photo.');
+        }
+      } catch (err) {
+        setStatus(err.message, 'err');
+      } finally {
+        light('mHear', false);
+        light('mAct', false);
+        setBusy(false);
+      }
+    }
+
+    function submitText() {
+      const text = $('query').value.trim();
+      if (!text) return;
+      $('query').value = '';
+      command({ text });
+    }
+    $('go').addEventListener('click', submitText);
+    $('query').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitText(); });
+    $('examples').addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip');
+      if (chip && !busy) command({ text: chip.textContent });
+    });
+
+    // ---- the microphone ----------------------------------------------------
+
+    const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
+      process(inputs) { const ch = inputs[0][0]; if (ch) this.port.postMessage(ch.slice()); return true; }
+    });`;
+
+    // Averages each run of input samples that lands on one 16 kHz output sample.
+    // Crude next to a real resampler, but speech survives it.
+    function makeDownsampler(inRate) {
+      const stepSize = inRate / RATE;
+      let pos = 0, sum = 0, n = 0;
+      return (input) => {
+        const out = new Float32Array(Math.ceil((input.length + 1) / stepSize) + 1);
+        let o = 0;
+        for (let i = 0; i < input.length; i++) {
+          sum += input[i]; n++;
+          pos += 1;
+          if (pos >= stepSize) { out[o++] = sum / n; sum = 0; n = 0; pos -= stepSize; }
+        }
+        return out.slice(0, o);
+      };
+    }
+
+    async function startSpeaking() {
+      if (busy || recording || !scene) return;
+      if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
+        setStatus('This browser cannot record here. Type the request instead.', 'err');
+        return;
+      }
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      } catch (err) {
+        setStatus(err.name === 'NotAllowedError' ? 'Microphone access was refused. Allow it for this site, or type the request.' : `No microphone: ${err.message}`, 'err');
+        return;
+      }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' }));
+      await ctx.audioWorklet.addModule(url);
+      URL.revokeObjectURL(url);
+      const tap = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 0 });
+      const down = makeDownsampler(ctx.sampleRate);
+      const rec = recording = { stream, ctx, chunks: [], total: 0 };
+      tap.port.onmessage = ({ data }) => {
+        if (recording !== rec) return;
+        const pcm = down(data);
+        rec.chunks.push(pcm);
+        rec.total += pcm.length;
+        $('micLabel').textContent = `Stop · ${Math.max(0, Math.ceil(MAX_SPEAK_S - rec.total / RATE))}`;
+        if (rec.total >= MAX_SPEAK_S * RATE) stopSpeaking();
+      };
+      ctx.createMediaStreamSource(stream).connect(tap);
+      setStatus('');
+      $('mic').classList.add('on');
+      $('micLabel').textContent = 'Stop';
+      light('mHear', true);
+      setBusy(true);   // locks typing; the mic button stays live while recording
+    }
+
+    function stopSpeaking() {
+      const rec = recording;
+      if (!rec) return;
+      recording = null;
+      rec.stream.getTracks().forEach((t) => t.stop());
+      rec.ctx.close();
+      $('mic').classList.remove('on');
+      $('micLabel').textContent = 'Speak';
+      light('mHear', false);
+      setBusy(false);
+      if (rec.total < RATE * 0.4) {
+        setStatus('That was too short to make out.', 'err');
+        return;
+      }
+      const pcm = new Float32Array(rec.total);
+      let at = 0;
+      for (const c of rec.chunks) { pcm.set(c, at); at += c.length; }
+      command({ pcm });
+    }
+    $('mic').addEventListener('click', () => (recording ? stopSpeaking() : startSpeaking()));
+  </script>
+</body>
+</html>
